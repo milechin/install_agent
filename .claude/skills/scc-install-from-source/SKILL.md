@@ -55,23 +55,28 @@ delete as its own approval-gated step.
 ## Practice / sandbox mode
 
 For practice or dry runs, install into a **disposable sandbox** instead of the
-real shared trees, so nothing in `/share` is touched. The repo sandbox is:
+real shared trees, so nothing in `/share` is touched.
 
-```
-<repo>/sandbox/pkg.8/            # mirror of /share/pkg.8 — run newpkg from here
-<repo>/sandbox/module.8/test/    # mirror of /share/module.8/test
+First, establish the sandbox root. **Ask the user where it should live, or
+propose one** (a directory they own — e.g. a scratch dir like
+`$TMPDIR/scc-sandbox`, or a project-space dir under `/projectnb/<project>/`).
+Once they approve, create the mirror layout under it:
+
+```bash
+SANDBOX=<path the user chose>          # e.g. /projectnb/<project>/scc-sandbox
+mkdir -p "$SANDBOX/pkg.8" "$SANDBOX/module.8/test"
 ```
 
 When in practice mode, **substitute these roots everywhere below**:
 
 | Production | Practice (sandbox) |
 |-----------|--------------------|
-| `/share/pkg.8` | `<repo>/sandbox/pkg.8` |
-| `/share/module.8/test` | `<repo>/sandbox/module.8/test` |
-| `/share/module.8` (promotion) | `<repo>/sandbox/module.8` |
+| `/share/pkg.8` | `$SANDBOX/pkg.8` |
+| `/share/module.8/test` | `$SANDBOX/module.8/test` |
+| `/share/module.8` (promotion) | `$SANDBOX/module.8` |
 
 Notes for practice mode:
-- Run `newpkg` from `<repo>/sandbox/pkg.8`. It will warn *"We are not in
+- Run `newpkg` from `$SANDBOX/pkg.8`. It will warn *"We are not in
   /share/pkg.8. Continue?"* — answer `y`. The generated `notes.txt` /
   `modulefile.lua` bake in this sandbox `$PWD`, so the install is self-contained.
 - `newpkg` still *reads* prior metadata from the real `/share/pkg.8/<pkg>`

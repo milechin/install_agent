@@ -11,7 +11,7 @@ installs on the SCC.
 |------|-----------|
 | `.claude/skills/scc-install-from-source/SKILL.md` | The install playbook (9 steps: research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
 | `.claude/agents/scc-build.md` | Sub-agent that executes the approved compile inside the interactive job and reports back. |
-| `sandbox/` | Disposable practice tree mirroring `/share/pkg.8` and `/share/module.8` (gitignored). |
+| `sandbox/` | A convenient disposable practice tree (gitignored). Practice mode actually prompts for any sandbox path; this one is just a handy default for in-repo testing. |
 
 ## Environment facts (the SCC)
 
@@ -46,8 +46,9 @@ they change.
 
 1. From a login node: `qrsh -P <project> -pe omp <cores>` (sets `$NSLOTS`).
 2. `cd /projectnb/dvm-rcs/projects/git/install_agent` and run `claude`.
-3. Trigger `/scc-install-from-source`. For a **practice run**, say so — it uses
-   the `sandbox/` roots instead of `/share` (see the skill's Practice mode).
+3. Trigger `/scc-install-from-source`. For a **practice run**, say so — the skill
+   will ask for a sandbox directory (the repo's `sandbox/` is a fine choice) and
+   use it instead of `/share` (see the skill's Practice mode).
 
 ## Adding / tuning skills and agents
 
