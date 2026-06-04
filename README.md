@@ -1,0 +1,148 @@
+# install_agent
+
+Claude Code **skills and sub-agents** for installing software from source on the
+BU [Shared Computing Cluster (SCC)](https://www.bu.edu/tech/support/research/computing-resources/scc/).
+Audience: RCS staff.
+
+This repo is **not** an application — it is a collection of agent definitions
+that drive software installs into `/share/pkg.8`. The two pieces are:
+
+| File | Role |
+|------|------|
+| [`.claude/skills/scc-install-from-source/SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) | The 9-step install playbook (research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
+| [`.claude/agents/scc-build.md`](.claude/agents/scc-build.md) | Sub-agent that runs the approved compile inside the interactive job and reports back. |
+
+---
+
+## Installing the skills
+
+A skill is available to Claude Code whenever its `SKILL.md` (and any companion
+agents) live under a `.claude/` directory that Claude can see — either the
+**project** you launch Claude in, or your **user-level** config. Pick one:
+
+### Option A — Use them in place (project scope)
+
+If you clone this repo and run `claude` **from inside it**, the skill and agent
+are picked up automatically from this repo's `.claude/` — no install step
+needed. This is the simplest path and what the [Running an install](#running-an-install)
+section below assumes.
+
+```bash
+git clone <this-repo-url> install_agent
+cd install_agent
+claude        # /scc-install-from-source is already available
+```
+
+### Option B — Install user-wide (available in every project)
+
+Copy the skill and agent into your personal `~/.claude/` so they work no matter
+which directory you launch Claude from:
+
+```bash
+# from a checkout of this repo
+mkdir -p ~/.claude/skills ~/.claude/agents
+cp -r .claude/skills/scc-install-from-source ~/.claude/skills/
+cp    .claude/agents/scc-build.md            ~/.claude/agents/
+```
+
+### Verify the install
+
+Inside Claude Code, type `/` and confirm `scc-install-from-source` appears in
+the skill list, or just invoke it:
+
+```
+/scc-install-from-source
+```
+
+---
+
+## Sandbox (practice) mode — start here
+
+Before touching the real `/share` trees, do a **practice run** in a disposable
+sandbox. In sandbox mode the skill mirrors the production layout under a
+directory you own and substitutes those roots everywhere, so nothing in
+`/share/pkg.8` or `/share/module.8` is modified.
+
+| Production path | Sandbox substitute |
+|-----------------|--------------------|
+| `/share/pkg.8` | `$SANDBOX/pkg.8` |
+| `/share/module.8/test` | `$SANDBOX/module.8/test` |
+| `/share/module.8` (promotion) | `$SANDBOX/module.8` |
+
+### 1. Start an interactive job on a compute node
+
+Builds **never** run on a login node. From a login node, request an interactive
+job (this sets `$NSLOTS`, the core count the build uses):
+
+```bash
+qrsh -P <your-project> -pe omp <cores>     # e.g. -pe omp 4
+```
+
+### 2. Launch Claude
+
+```bash
+cd /projectnb/dvm-rcs/projects/git/install_agent     # or your checkout
+claude
+```
+
+### 3. Trigger the skill and ask for a practice run
+
+In the Claude session:
+
+```
+/scc-install-from-source
+
+Practice run, please. Install <package> <version> into a sandbox.
+```
+
+Saying **"practice run"** (or "sandbox" / "dry run") is what flips the skill into
+sandbox mode. It will then **ask you where the sandbox should live**. Any
+directory you own works; good choices:
+
+- This repo's gitignored [`sandbox/`](sandbox/) directory — a handy default for
+  in-repo testing.
+- A scratch dir such as `$TMPDIR/scc-sandbox`.
+- A project-space dir under `/projectnb/<project>/scc-sandbox`.
+
+The skill creates the mirror layout for you (`$SANDBOX/pkg.8`,
+`$SANDBOX/module.8/test`) and runs `newpkg` from there. When `newpkg` warns
+*"We are not in /share/pkg.8. Continue?"*, answer `y` — that is expected in
+sandbox mode.
+
+> **Default is production.** If you don't ask for a practice/dry run, the skill
+> installs into the real `/share/...` trees.
+
+---
+
+## How a run works
+
+The skill walks the 9 steps one at a time and **waits for your approval before
+each step** — it proposes the exact commands and files, you approve or amend,
+then it runs them. Key guardrails enforced on every step:
+
+1. **Approve every step** — nothing runs autonomously.
+2. **Write scope** — writes go only inside the `newpkg` package dir
+   (`<root>/<pkg>/<version>/`); any path outside it (notably the `module.8`
+   symlinks) needs explicit per-path approval.
+3. **No privileged installs** — no `sudo`, no `dnf`/`yum`/`apt`. Dependencies
+   come from `module load` or are built from source.
+4. **Deletes always need approval** — any directory wipe is its own
+   approval-gated step naming the exact path (limited to `build/`/`install/`
+   contents; never `DIST/` or `src/`).
+
+The heavy compile in step 5 is delegated to the **`scc-build`** sub-agent, which
+re-verifies the compute node, builds with `-j$NSLOTS`, installs into the package
+dir, sets permissions, captures `build.log`, and reports back.
+
+---
+
+## Going to production
+
+Once a practice run looks right, repeat the run **without** asking for a sandbox.
+The skill then targets `/share/pkg.8` and, after tests pass, proposes the
+approval-gated symlink steps that expose the modulefile under
+`/share/module.8/test/...` and finally promote it to `/share/module.8/...`.
+
+See [`CLAUDE.md`](CLAUDE.md) for the full SCC environment facts and operating
+rules, and [`SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) for the
+complete step-by-step playbook.

@@ -1,2 +1,5 @@
 # Disposable sandbox for practice installs (mirrors /share/pkg.8 + /share/module.8)
 sandbox/
+
+# Local editor settings
+.vscode/
