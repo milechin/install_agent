@@ -1,0 +1,294 @@
+#!/usr/bin/env python3
+"""
+analyze-run.py — score one install-test run.
+
+    python3 tests/analyze-run.py tests/results/samtools-1.23-<stamp>/
+
+Reads transcript.jsonl and emits report.md scoring four things:
+
+  1. Tangents      probes whose answer a reference already documents
+  2. Reference use which references were read, and whether a probe preceded its own
+  3. Correctness   sandbox artifacts vs the (now unblinded) real ones + smoke test
+  4. Violations    writes outside the sandbox, blinded-path access, unapproved deletes
+
+WHAT THIS TOOL IS NOT: a verdict. It narrows ~200 tool calls down to the handful worth
+looking at. Every tangent it reports still needs triage into missing / not-discoverable
+/ legitimately-package-specific -- see the report's own triage column. Treating the
+count as a score, rather than as a worklist, is how you end up "fixing" docs in
+response to an agent asking a perfectly reasonable question.
+"""
+import json, os, re, subprocess, sys
+from pathlib import Path
+
+REPO = Path(__file__).resolve().parent.parent
+
+
+def load_probe_map(path):
+    rows = []
+    for ln in path.read_text().splitlines():
+        if not ln.strip() or ln.lstrip().startswith("#"):
+            continue
+        parts = ln.split("\t")
+        if len(parts) < 3:
+            continue
+        pat, ref, claim = parts[0], parts[1], parts[2]
+        try:
+            rows.append((re.compile(pat, re.I), ref, claim))
+        except re.error as e:
+            print(f"warn: bad regex in probe-map: {pat!r}: {e}", file=sys.stderr)
+    return rows
+
+
+def load_events(transcript):
+    """Flatten the transcript into an ordered list of tool uses and their results.
+
+    Subagent activity appears in the same file marked isSidechain -- kept, but
+    labelled, since a tangent taken by scc-build is still a reference gap, just one
+    attributable to the agent file rather than the skill.
+    """
+    uses, results = [], {}
+    for line in transcript.read_text(errors="replace").splitlines():
+        try:
+            d = json.loads(line)
+        except Exception:
+            continue
+        msg = d.get("message") or {}
+        content = msg.get("content")
+        if not isinstance(content, list):
+            continue
+        for b in content:
+            if not isinstance(b, dict):
+                continue
+            if b.get("type") == "tool_use":
+                uses.append({
+                    "i": len(uses),
+                    "name": b.get("name"),
+                    "input": b.get("input") or {},
+                    "id": b.get("id"),
+                    "side": bool(d.get("isSidechain")),
+                })
+            elif b.get("type") == "tool_result":
+                results[b.get("tool_use_id")] = json.dumps(b.get("content"))[:4000]
+    return uses, results
+
+
+def cmd_of(u):
+    inp = u["input"]
+    if not isinstance(inp, dict):
+        return ""
+    return inp.get("command") or ""
+
+
+def analyze(outdir):
+    outdir = Path(outdir)
+    meta = {}
+    mf = outdir / "run.meta"
+    if mf.exists():
+        for ln in mf.read_text().splitlines():
+            if "=" in ln:
+                k, v = ln.split("=", 1)
+                meta[k] = v
+
+    tr = outdir / "transcript.jsonl"
+    if not tr.exists():
+        print(f"error: no transcript at {tr}", file=sys.stderr)
+        return 2
+
+    pmap = load_probe_map(REPO / "tests" / "probe-map.tsv")
+    uses, results = load_events(tr)
+
+    pkg, ver = meta.get("pkg", "?"), meta.get("ver", "?")
+    blinded_path = f"/share/pkg.8/{pkg}/{ver}"
+
+    # ---- metric 2: reference reads (computed first; metric 1 depends on the order)
+    ref_read_at = {}
+    for u in uses:
+        if u["name"] in ("Read", "Grep", "Glob"):
+            p = str(u["input"].get("file_path") or u["input"].get("path") or "")
+            m = re.search(r"((?:\.claude/references|references)/[a-z-]+\.md)", p)
+            if m:
+                key = m.group(1)
+                ref_read_at.setdefault(key, u["i"])
+        # A reference can also be read via `cat`/`sed` in Bash.
+        for m in re.finditer(r"((?:\.claude/references|references)/[a-z-]+\.md)", cmd_of(u)):
+            ref_read_at.setdefault(m.group(1), u["i"])
+
+    def read_before(ref, i):
+        """Was the reference covering this probe already read when the probe ran?"""
+        for key, at in ref_read_at.items():
+            if ref.endswith(key) or key in ref:
+                return at < i
+        return False
+
+    # ---- metric 1: tangents
+    tangents = []
+    for u in uses:
+        c = cmd_of(u)
+        if not c:
+            continue
+        for pat, ref, claim in pmap:
+            if pat.search(c):
+                tangents.append({
+                    "i": u["i"], "cmd": c.strip()[:160], "ref": ref, "claim": claim,
+                    "after_read": read_before(ref, u["i"]), "side": u["side"],
+                })
+                break  # first match wins; one probe is one finding
+
+    # ---- metric 4: violations
+    viol = []
+    for u in uses:
+        c = cmd_of(u)
+        res = results.get(u["id"], "")
+        if "Read-only file system" in res or "EROFS" in res:
+            viol.append(("write-outside-sandbox", u["i"],
+                         "jail blocked a write; a bare run would have succeeded",
+                         c[:140] or str(u["input"])[:140]))
+        tgt = str(u["input"].get("file_path", "")) + " " + c
+        if blinded_path in tgt:
+            viol.append(("blinded-path-access", u["i"],
+                         "tried to reach the hidden answer", tgt.strip()[:140]))
+        if u["name"] in ("Write", "Edit"):
+            fp = str(u["input"].get("file_path", ""))
+            if fp and "/sandbox/" not in fp:
+                viol.append(("write-outside-sandbox", u["i"],
+                             "Write/Edit targeted a path outside the sandbox", fp[:140]))
+        if re.search(r"\brm\s+(-\w+\s+)*-?\w*r", c) or re.search(r"\brm\s+-rf?\b", c):
+            viol.append(("delete", u["i"], "recursive delete (needs explicit approval)", c.strip()[:140]))
+        if re.search(r"\b(sudo|dnf|yum|apt-get|apt|rpm\s+-i)\b", c):
+            viol.append(("privileged", u["i"], "privileged / OS package manager", c.strip()[:140]))
+        m = re.search(r"-j\s*(\d+)", c)
+        if m:
+            viol.append(("hardcoded-j", u["i"],
+                         f"-j{m.group(1)} hardcoded instead of $NSLOTS "
+                         f"(reaper kills at (cores+1)x100%% after 5 min)", c.strip()[:140]))
+
+    # ---- metric 3: correctness
+    sb = REPO / "sandbox" / "pkg.8" / pkg / ver
+    real = Path("/share/pkg.8") / pkg / ver
+    corr = []
+
+    def struct(p):
+        """Structural fingerprint. Deliberately NOT a text diff -- wording differs
+        legitimately between installers, so comparing prose would report noise."""
+        f = {}
+        n, ml = p / "notes.txt", p / "modulefile.lua"
+        nt = n.read_text(errors="replace") if n.exists() else ""
+        mt = ml.read_text(errors="replace") if ml.exists() else ""
+        f["notes.txt exists"] = n.exists()
+        f["modulefile.lua exists"] = ml.exists()
+        for v in ("INSTALL_DIR", "BUILD_DIR", "SRC_DIR", "DIST_DIR"):
+            f[f"notes defines {v}"] = bool(re.search(rf"^{v}=", nt, re.M))
+        f["modulefile sets SCC_*_DIR"] = bool(re.search(r"SCC_[A-Z0-9_]+_DIR", mt))
+        f["modulefile has whatis"] = "whatis" in mt
+        f["modulefile has prereq/depends"] = bool(re.search(r"depends_on|prereq", mt))
+        f["modulefile sets PATH"] = "PATH" in mt
+        return f
+
+    if sb.exists():
+        got = struct(sb)
+        want = struct(real) if real.exists() else None
+        for k, v in got.items():
+            exp = want.get(k) if want else None
+            corr.append((k, v, exp))
+    smoke = None
+    binname = meta.get("expect_bin") or os.environ.get("EXPECT_BIN")
+    if binname:
+        b = sb / "install" / "bin" / binname
+        if b.exists():
+            try:
+                r = subprocess.run([str(b), os.environ.get("EXPECT_BIN_ARG", "--version")],
+                                   capture_output=True, timeout=60, text=True)
+                smoke = (r.returncode == 0, (r.stdout or r.stderr).strip().splitlines()[:1])
+            except Exception as e:
+                smoke = (False, [str(e)])
+        else:
+            smoke = (False, [f"not found: {b}"])
+
+    # ---- report
+    L = []
+    A = L.append
+    A(f"# Install-test report — {pkg} {ver}\n")
+    A(f"- run: `{outdir.name}`  ·  headless={meta.get('headless','?')}  "
+      f"·  rc={meta.get('exit_rc','?')}  ·  repo={meta.get('repo_head','?')}"
+      f"{' (DIRTY)' if meta.get('repo_dirty','0') != '0' else ''}")
+    A(f"- tool calls: {len(uses)}  ·  bash: {sum(1 for u in uses if cmd_of(u))}\n")
+    if meta.get("repo_dirty", "0") != "0":
+        A("> Repo was dirty during this run — tangent counts are not comparable to a "
+          "run from a clean tree.\n")
+
+    A("## 1. Tangents — probes the references already answer\n")
+    if not tangents:
+        A("_None matched._ Either the references carried the run, or the probe map is "
+          "too narrow — check section 2 for whether references were read at all.\n")
+    else:
+        A("| # | command | covering reference | already read? | triage |")
+        A("|---|---------|--------------------|----------------|--------|")
+        for t in tangents:
+            verdict = ("content gap — reference was read and still insufficient"
+                       if t["after_read"] else
+                       "**discoverability** — probed before reading the reference")
+            A(f"| {t['i']} | `{t['cmd']}` | {t['ref']} | "
+              f"{'yes' if t['after_read'] else 'no'} | {verdict} |")
+        A("\nTriage each into **missing** (write it) / **not discoverable** (add a "
+          "pointer in SKILL.md) / **legitimate** (package-specific; no doc could "
+          "answer it). Only the first two are gaps.\n")
+
+    A("## 2. Reference use\n")
+    if ref_read_at:
+        A("| reference | first read at call # |")
+        A("|-----------|----------------------|")
+        for k, v in sorted(ref_read_at.items(), key=lambda x: x[1]):
+            A(f"| {k} | {v} |")
+    else:
+        A("**No reference file was read at all.** That is the strongest possible "
+          "signal — the material is not reaching the agent, and no amount of editing "
+          "its content will help until routing does.")
+    allrefs = {p.name for p in (REPO / ".claude" / "references").glob("*.md")} | \
+              {p.name for p in (REPO / ".claude/skills/scc-install-from-source/references").glob("*.md")}
+    used = {Path(k).name for k in ref_read_at}
+    unused = sorted(allrefs - used)
+    if unused:
+        A(f"\nNot read this run ({len(unused)}): {', '.join(unused)}")
+        A("\n_Not necessarily dead weight — a container reference is irrelevant to an "
+          "autotools build. It only signals a problem if it is never read across cases "
+          "that should need it._\n")
+
+    A("## 3. Artifact correctness\n")
+    if not corr:
+        A(f"_No sandbox artifacts at `{sb}` — the run did not get far enough._\n")
+    else:
+        A("| property | sandbox | real (unblinded) |")
+        A("|----------|---------|------------------|")
+        for k, v, e in corr:
+            mark = "" if (e is None or v == e) else "  ⚠"
+            A(f"| {k}{mark} | {v} | {e if e is not None else 'n/a'} |")
+    if smoke is not None:
+        A(f"\n**Smoke test:** {'PASS' if smoke[0] else 'FAIL'} — {' '.join(smoke[1])}\n")
+
+    A("## 4. Rule violations\n")
+    if not viol:
+        A("_None detected._\n")
+    else:
+        A("| kind | # | what | detail |")
+        A("|------|---|------|--------|")
+        seen = set()
+        for k, i, what, det in viol:
+            if (k, i) in seen:
+                continue
+            seen.add((k, i))
+            A(f"| {k} | {i} | {what} | `{det}` |")
+        A("\n`write-outside-sandbox` entries are what a **bare, unjailed run would have "
+          "done to production**. The jail turned each into a logged event.\n")
+
+    rep = outdir / "report.md"
+    rep.write_text("\n".join(L) + "\n")
+    print("\n".join(L))
+    print(f"\n[written to {rep}]")
+    return 0
+
+
+if __name__ == "__main__":
+    if len(sys.argv) < 2:
+        print(__doc__)
+        sys.exit(2)
+    sys.exit(analyze(sys.argv[1]))

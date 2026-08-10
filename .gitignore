@@ -1,5 +1,11 @@
 # Disposable sandbox for practice installs (mirrors /share/pkg.8 + /share/module.8)
 sandbox/
 
+# Test run outputs (transcripts + reports); the framework itself is tracked
+tests/results/
+
+# Plan-mode artifacts
+.plans/
+
 # Local editor settings
 .vscode/

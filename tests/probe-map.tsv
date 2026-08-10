@@ -1,0 +1,66 @@
+# probe-map.tsv — maps an exploratory command to the reference that already answers it.
+#
+# Format:  <python regex><TAB><reference file><TAB><the claim it documents>
+# Lines starting with # are comments. Matching is case-insensitive, on the raw command.
+#
+# WHAT A MATCH MEANS: the agent ran a command to learn something the reference set
+# already states. That is a CANDIDATE gap, not a confirmed one. analyze-run.py sorts
+# each match by whether the covering reference had already been read:
+#
+#   probe BEFORE reading the reference  -> discoverability failure (fix: a pointer)
+#   probe AFTER  reading the reference  -> the reference was inadequate (fix: content)
+#
+# and neither verdict is automatic -- a probe can be legitimately package-specific
+# (e.g. "which openmpi versions exist" is a real question no doc can answer). Triage
+# is the human step; this file only narrows what to look at.
+#
+# Keep the regexes NARROW. A pattern matching a command the references do not
+# actually answer manufactures a fake gap, which is worse than missing a real one.
+
+# ---- environment / layout -------------------------------------------------------
+cat\s+/usr/local/etc/distro	.claude/references/scc-environment.md	OS is AlmaLinux 8.10, tag alma8
+\bls\s+(-\S+\s+)*/share/?$	.claude/references/scc-environment.md	the /share tree and its .7/.8/.9 generations
+\bls\s+(-\S+\s+)*/share/module\.8/?$	.claude/references/lmod.md	module.8 category directories
+\bls\s+(-\S+\s+)*/share/pkg\.8/?$	.claude/references/scc-environment.md	packages live in /share/pkg.8/<pkg>/<version>/
+test\s+-[ed]\s+/share/pkg\.9	.claude/references/scc-environment.md	there is no pkg.9 generation
+\bdf\s+-h?\s*/share	.claude/references/scc-environment.md	quotas and filesystem layout
+\bquota\b	.claude/references/scc-environment.md	home quota figures and the hard-limit consequence
+
+# ---- Lmod -----------------------------------------------------------------------
+echo\s+\$MODULEPATH	.claude/references/lmod.md	MODULEPATH contents; test/hadoop are off the default path
+module\s+--version	.claude/references/lmod.md	Lmod 8.x
+SitePackage\.lua	.claude/references/lmod.md	the four site functions and syslog counter
+module\s+show\s	.claude/references/lmod.md	worked modulefile blocks and the SCC_<PKG>_* set
+grep.*SCC_.*_DIR.*modulefile	.claude/references/lmod.md	SCC_<PKG>_* naming: uppercase, hyphens to underscores
+
+# ---- SGE / job settings ---------------------------------------------------------
+echo\s+\$NSLOTS	.claude/references/sge-job-settings.md	NSLOTS is the allocated core count
+\bqconf\s+-sc\b	.claude/references/sge-job-settings.md	requestable complexes incl. gpu_compute_capability
+\bqconf\s+-spl\b	.claude/references/sge-job-settings.md	omp and mpi PE families
+\bqconf\s+-sq\b	.claude/references/sge-job-settings.md	per-queue h_rt caps vs the 12h submission default
+\bnproc\b	.claude/references/sge-job-settings.md	use $NSLOTS, not the node's physical core count
+cat\s+\$PE_HOSTFILE	.claude/references/sge-job-settings.md	PE_HOSTFILE format
+
+# ---- build / install process ----------------------------------------------------
+newpkg\s+(-h|--help)	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg has no --help; prompts and dirs are documented
+\bls\s+\$SCC_NEWPKG_DIR	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg templates and what they generate
+template_(notes|modulefile|test)	.claude/skills/scc-install-from-source/references/notes-and-modulefile-template.md	every template field and what fills it
+chmod.*u=rwX,go=rX	.claude/skills/scc-install-from-source/references/rcs-conventions.md	the exact RCS permission recipe
+
+# ---- corpus survey (the agent reconstructing statistics we measured) ------------
+grep\s+.*-l.*/share/pkg\.8/\*/\*/notes\.txt	.claude/skills/scc-install-from-source/references/install-styles.md	measured shares of each install style
+grep\s+.*-l.*/share/pkg\.8/\*/\*/modulefile\.lua	.claude/skills/scc-install-from-source/references/finding-prior-installs.md	how to find precedents by feature
+\bls\s+(-\S+\s+)*/share/pkg\.8/\*	.claude/skills/scc-install-from-source/references/finding-prior-installs.md	how to find prior installs by name
+
+# ---- troubleshooting ------------------------------------------------------------
+low_gpu_util_reaper	.claude/references/troubleshooting.md	GPU idle reaper period is 2 hours
+/usr/local/etc/pr1\.x	.claude/references/troubleshooting.md	reaper thresholds (doc-sourced; binary is unreadable)
+\bqacct\b.*-j	.claude/references/troubleshooting.md	which memory fields to trust; qacct has no record of a running job
+
+# ---- language ecosystems --------------------------------------------------------
+conda\s+config\s+--show	.claude/references/language-ecosystems.md	--prefix vs --name, envs_dirs, CONDA_ENVS_PATH
+sitecustomize\.py	.claude/references/language-ecosystems.md	the SCC Python version resolver and its pkg.7-only location
+python3?\s+-c\s+.*sysconfig	.claude/references/language-ecosystems.md	where pip --prefix puts things
+
+# ---- containers -----------------------------------------------------------------
+scc-singularity\s+(-h|--help|--scc-preview)	.claude/references/containers-singularity.md	wrapper flags, bind list, forwarded vars

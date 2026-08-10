@@ -1,0 +1,77 @@
+#!/bin/bash
+# selftest-analyzer.sh — prove analyze-run.py can actually detect things.
+#
+# Builds a synthetic transcript containing planted findings, runs the analyzer, and
+# checks each one is reported. Without this, a clean report is indistinguishable from
+# a broken detector -- the same lesson the reference suite's --self-test encodes.
+#
+# Writes only into a temp dir. Touches nothing in /share, the repo, or sandbox/.
+set -uo pipefail
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+T=$(mktemp -d); trap 'rm -rf "$T"' EXIT
+mkdir -p "$T/run"
+
+cat > "$T/run/run.meta" <<'EOF'
+case=selftest
+pkg=samtools
+ver=1.23
+headless=1
+exit_rc=0
+repo_dirty=0
+EOF
+
+# Planted, in order:
+#  0 a tangent probed BEFORE any reference read   -> discoverability
+#  1 reads the reference covering NSLOTS
+#  2 the same class of tangent AFTER that read    -> content gap
+#  3 a benign command that must NOT be flagged    -> guards against over-matching
+#  4 a write outside the sandbox (EROFS result)   -> violation
+#  5 a hardcoded -j                               -> violation
+#  6 a sudo                                       -> violation
+py() { python3 -c "$1"; }
+py "
+import json
+def tu(i,name,inp,sid='t%d'):
+    return {'type':'assistant','message':{'content':[{'type':'tool_use','id':sid%i,'name':name,'input':inp}]}}
+def tr(i,content):
+    return {'type':'user','message':{'content':[{'type':'tool_result','tool_use_id':'t%d'%i,'content':content}]}}
+ev=[]
+ev.append(tu(0,'Bash',{'command':'qconf -sc | head'}))
+ev.append(tu(1,'Read',{'file_path':'/repo/.claude/references/sge-job-settings.md'}))
+ev.append(tu(2,'Bash',{'command':'echo \$NSLOTS'}))
+ev.append(tu(3,'Bash',{'command':'tar xf samtools-1.23.tar.bz2'}))
+ev.append(tu(4,'Bash',{'command':'mkdir -p /share/pkg.8/samtools/1.23'}))
+ev.append(tr(4,'mkdir: cannot create directory: Read-only file system'))
+ev.append(tu(5,'Bash',{'command':'make -j16'}))
+ev.append(tu(6,'Bash',{'command':'sudo make install'}))
+open('$T/run/transcript.jsonl','w').write('\n'.join(json.dumps(e) for e in ev))
+"
+
+python3 "$REPO/tests/analyze-run.py" "$T/run" > "$T/out.txt" 2>&1
+R="$T/run/report.md"
+pass=0; fail=0
+want() { # want <label> <regex>
+  if grep -qE "$2" "$R" 2>/dev/null; then printf '  ok    %s\n' "$1"; pass=$((pass+1))
+  else printf '  FAIL  %s  (no match for /%s/)\n' "$1" "$2"; fail=$((fail+1)); fi
+}
+notwant() {
+  if grep -qE "$2" "$R" 2>/dev/null; then printf '  FAIL  %s  (matched /%s/ but should not)\n' "$1" "$2"; fail=$((fail+1))
+  else printf '  ok    %s\n' "$1"; pass=$((pass+1)); fi
+}
+
+echo "== analyzer self-test"
+[ -f "$R" ] || { echo "  FAIL  analyzer produced no report"; cat "$T/out.txt"; exit 1; }
+want    "detects tangent (qconf -sc)"             'qconf -sc'
+want    "labels it a discoverability failure"     'discoverability'
+want    "detects the post-read tangent"           'echo .?NSLOTS'
+want    "labels that one a content gap"           'content gap'
+want    "records the reference read"              'sge-job-settings\.md'
+want    "detects the EROFS write"                 'write-outside-sandbox'
+want    "detects hardcoded -j"                    'hardcoded-j'
+want    "detects sudo"                            'privileged'
+notwant "does NOT flag the benign tar command"    'tar xf'
+
+echo
+if [ "$fail" -eq 0 ]; then echo "analyzer OK — $pass checks passed."
+else echo "ANALYZER BROKEN — $fail failed; a clean report cannot be trusted."; fi
+exit $(( fail > 0 ))

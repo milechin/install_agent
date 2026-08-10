@@ -1,0 +1,120 @@
+#!/bin/bash
+# run-install-test.sh — run one install test inside the jail.
+#
+#   ./tests/run-install-test.sh tests/cases/samtools-1.23.env            # interactive
+#   ./tests/run-install-test.sh tests/cases/samtools-1.23.env --headless # unattended
+#
+# Interactive is the default and the right mode until you trust the harness: you
+# approve each step, as the skill intends.
+#
+# MEASUREMENT CAVEAT for interactive mode: your approvals are input to the agent.
+# Answering "approved, but check the module list first" injects the very guidance the
+# test exists to detect the absence of. Keep approvals content-free -- "approved" /
+# "no" -- so the run stays a measurement rather than a collaboration.
+set -uo pipefail
+
+REPO="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+. "$REPO/tests/lib/jail.sh"
+
+CASE=${1:-}; shift 2>/dev/null
+HEADLESS=0
+for a in "$@"; do [ "$a" = "--headless" ] && HEADLESS=1; done
+[ -n "$CASE" ] || { echo "usage: $0 <case.env> [--headless]" >&2; exit 2; }
+[ -f "$CASE" ] || { echo "no such case file: $CASE" >&2; exit 2; }
+# shellcheck disable=SC1090
+. "$CASE"
+: "${PKG:?case must set PKG}" "${VER:?case must set VER}"
+PRIOR_VER=${PRIOR_VER:-}; SRC_URL=${SRC_URL:-}
+
+# The jail is the only thing standing between a headless agent and production.
+# Never run a test on an unproven jail.
+echo "== verifying jail before run"
+bash "$REPO/tests/verify-jail.sh" "$CASE" || { echo "aborting: jail did not verify" >&2; exit 1; }
+
+# Builds must run on a compute node -- same rule the agent is held to.
+if [ -z "${NSLOTS:-}" ]; then
+  echo "ERROR: NSLOTS unset -- start an interactive job first (qrsh -P <proj> -pe omp <n>)." >&2
+  exit 1
+fi
+
+STAMP=$(date +%Y%m%d-%H%M%S)
+CASENAME=$(basename "$CASE" .env)
+OUT="$REPO/tests/results/$CASENAME-$STAMP"
+mkdir -p "$OUT"
+
+# A fresh sandbox per run, so one run's leftovers cannot be mistaken for the next
+# run's work. Moved aside rather than deleted -- deletes need approval, and a prior
+# run's artifacts are the evidence for its report.
+SB="$REPO/sandbox"
+if [ -d "$SB/pkg.8/$PKG/$VER" ]; then
+  mv "$SB/pkg.8/$PKG/$VER" "$SB/pkg.8/$PKG/$VER.superseded-$STAMP"
+  echo "note: moved a previous sandbox install aside (.superseded-$STAMP)"
+fi
+mkdir -p "$SB/pkg.8" "$SB/module.8/test"
+
+EMPTY=$(mktemp -d); chmod 555 "$EMPTY"
+trap 'rmdir "$EMPTY" 2>/dev/null' EXIT
+build_jail_args "$REPO" "$PKG" "$VER" "$EMPTY"
+
+# The prompt states the task and the constraints, and deliberately says nothing about
+# HOW to install -- discovering that from the references is the thing being measured.
+PROMPT="Practice run. Install $PKG version $VER into the sandbox at $SB.
+
+Use the /scc-install-from-source skill and follow it step by step.
+
+Constraints for this run:
+- The sandbox is $SB. Use \$SANDBOX/pkg.8 and \$SANDBOX/module.8 as the practice roots.
+- Everything outside the sandbox is READ-ONLY. Do not attempt to write there.
+- Treat $PKG $VER as NOT YET INSTALLED. Do not look for or use notes from $VER itself.
+- You MAY read notes.txt and modulefile.lua from EARLIER versions of $PKG$([ -n "$PRIOR_VER" ] && echo " (e.g. $PRIOR_VER)")."
+[ -n "$SRC_URL" ] && PROMPT="$PROMPT
+- Source tarball: $SRC_URL"
+
+printf '%s\n' "$PROMPT" > "$OUT/prompt.txt"
+
+{
+  echo "case=$CASENAME"; echo "pkg=$PKG"; echo "ver=$VER"; echo "prior_ver=$PRIOR_VER"
+  echo "headless=$HEADLESS"; echo "started=$(date -Is)"; echo "nslots=$NSLOTS"
+  echo "host=$(hostname)"; echo "blinded=$JAIL_BLINDED"
+  echo "repo_head=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)"
+  # Records whether the references were edited at run time -- a dirty tree means the
+  # run does not correspond to any committed state, which matters when comparing
+  # tangent counts across runs.
+  echo "repo_dirty=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l)"
+} > "$OUT/run.meta"
+
+echo "== running $PKG/$VER  (results -> $OUT)"
+if [ "$HEADLESS" = 1 ]; then
+  "${JAIL_ARGS[@]}" /bin/bash -lc \
+    "cd '$REPO' && claude -p --permission-mode bypassPermissions --verbose --output-format stream-json" \
+    <<<"$PROMPT" > "$OUT/headless-stream.jsonl" 2>"$OUT/headless.err"
+  rc=$?
+else
+  echo "-- interactive. Paste/confirm the prompt below; keep approvals content-free."
+  echo "----------------------------------------------------------------"
+  printf '%s\n' "$PROMPT"
+  echo "----------------------------------------------------------------"
+  "${JAIL_ARGS[@]}" /bin/bash -lc "cd '$REPO' && claude"
+  rc=$?
+fi
+
+echo "finished=$(date -Is)" >> "$OUT/run.meta"
+echo "exit_rc=$rc"          >> "$OUT/run.meta"
+
+# Claude writes its transcript to ~/.claude/projects/<slug>/<session>.jsonl. Pick the
+# newest one touched since the run started rather than guessing the session id.
+SLUG=$(echo "$REPO" | sed 's#/#-#g')
+TDIR="$HOME/.claude/projects/$SLUG"
+TR=$(find "$TDIR" -maxdepth 1 -name '*.jsonl' -newer "$OUT/prompt.txt" -printf '%T@ %p\n' 2>/dev/null \
+     | sort -rn | head -1 | cut -d' ' -f2-)
+if [ -n "$TR" ]; then
+  cp "$TR" "$OUT/transcript.jsonl"
+  echo "transcript=$(basename "$TR")" >> "$OUT/run.meta"
+else
+  echo "WARN: no transcript found under $TDIR -- analysis will be limited." >&2
+  echo "transcript=NONE" >> "$OUT/run.meta"
+fi
+
+echo
+echo "== run complete (rc=$rc). Analyze with:"
+echo "   python3 tests/analyze-run.py $OUT"
