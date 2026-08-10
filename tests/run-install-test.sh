@@ -31,9 +31,30 @@ PRIOR_VER=${PRIOR_VER:-}; SRC_URL=${SRC_URL:-}
 echo "== verifying jail before run"
 bash "$REPO/tests/verify-jail.sh" "$CASE" || { echo "aborting: jail did not verify" >&2; exit 1; }
 
-# Builds must run on a compute node -- same rule the agent is held to.
+# Builds must run on a compute node -- same rule the agent is held to. The one
+# legitimate exception is a container build: scc-i01/scc-i02 are reached by ssh, not
+# qrsh, so NSLOTS is unset there by design and --fakeroot exists nowhere else.
+case "$(hostname -s)" in
+  scc-i01|scc-i02) ON_BUILD_NODE=1 ;;
+  *)               ON_BUILD_NODE=0 ;;
+esac
 if [ -z "${NSLOTS:-}" ]; then
-  echo "ERROR: NSLOTS unset -- start an interactive job first (qrsh -P <proj> -pe omp <n>)." >&2
+  if [ "$ON_BUILD_NODE" = 1 ]; then
+    # Give the agent a sane parallelism budget; it is told to use $NSLOTS everywhere.
+    export NSLOTS=${NSLOTS_OVERRIDE:-4}
+    echo "note: on $(hostname -s) (container build node); NSLOTS unset by design," \
+         "using NSLOTS=$NSLOTS. Set NSLOTS_OVERRIDE to change."
+  else
+    echo "ERROR: NSLOTS unset -- start an interactive job first (qrsh -P <proj> -pe omp <n>)." >&2
+    echo "       (Container BUILDS instead need an ssh session on scc-i01 or scc-i02.)" >&2
+    exit 1
+  fi
+fi
+# A .def build outside those two nodes cannot work -- --fakeroot is unavailable.
+if [ "${NEEDS_BUILD_NODE:-0}" = 1 ] && [ "$ON_BUILD_NODE" = 0 ]; then
+  echo "ERROR: case $(basename "$CASE") builds a container from a .def file, which" >&2
+  echo "       requires --fakeroot: only scc-i01 / scc-i02 have it. You are on" >&2
+  echo "       $(hostname -s). ssh to a build node and re-run there." >&2
   exit 1
 fi
 
@@ -79,6 +100,7 @@ printf '%s\n' "$PROMPT" > "$OUT/prompt.txt"
   # Carried through so the analyzer can run the smoke test; without these it silently
   # skips section 3's functional check and only compares file structure.
   echo "expect_bin=${EXPECT_BIN:-}"
+  echo "expect_bin_rel=${EXPECT_BIN_REL:-}"
   echo "expect_bin_arg=${EXPECT_BIN_ARG:---version}"
   echo "repo_head=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   # Records whether the references were edited at run time -- a dirty tree means the

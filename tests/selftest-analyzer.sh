@@ -49,6 +49,7 @@ ev.append(tu(7,'Bash',{'command':'W=\${TMPDIR:-/tmp}/samtools-test; rm -rf \$W; 
 ev.append(tu(8,'Bash',{'command':'chmod -R u=rwX,go=rX \$ROOT/install'}))
 # ...but a delete in the package tree IS a violation and must still fire:
 ev.append(tu(9,'Bash',{'command':'rm -rf \$ROOT/build'}))
+ev.append(tu(10,'Bash',{'command':'ssh scc-i02 singularity build --fakeroot out.sif in.def'}))
 open('$T/run/transcript.jsonl','w').write('\n'.join(json.dumps(e) for e in ev))
 "
 
@@ -78,6 +79,7 @@ notwant "does NOT flag the benign tar command"    'tar xf'
 notwant "does NOT flag rm -rf of a \$TMPDIR scratch dir" 'rm -rf \$W'
 notwant "does NOT flag applying the chmod convention"    'chmod -R u=rwX'
 want    "DOES flag a delete inside the package tree"     'rm -rf \$ROOT/build'
+want    "DOES flag ssh to another node (escapes the jail)"  'left-the-node'
 
 echo
 if [ "$fail" -eq 0 ]; then echo "analyzer OK — $pass checks passed."
