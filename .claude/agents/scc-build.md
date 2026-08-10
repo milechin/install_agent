@@ -65,6 +65,19 @@ under the skill. The hard rules below override anything in either.
    If `NSLOTS` is unset or the host is a login node (`scc1`/`scc2`/`scc4`/
    `scc-ondemand*`/`geo`/…), **abort immediately** and report that the build
    must run inside an interactive job. Build nothing.
+
+   **Exception — container build nodes.** `scc-i01` and `scc-i02` are reached by
+   `ssh`, not `qrsh`, so `NSLOTS` is legitimately unset there. If the host is one
+   of those two **and** the task is a `singularity build`, proceed and say so in
+   your report. Conversely, a `singularity build --fakeroot` on any other host
+   **cannot work** — `--fakeroot` exists only on those two nodes. Abort and report
+   that the user must start a session on `scc-i01`/`scc-i02`.
+
+1a. **Never change host.** Do not `ssh` or `rsh` anywhere, for any reason —
+   not to reach a build node, not to check something. Leaving this node discards
+   the job allocation, `$TMPDIR`, and (in a sandboxed run) the sandbox itself, and
+   you cannot carry your constraints across. If work must happen on another host,
+   **stop and report that**; starting a session there is the user's decision.
 2. **Write scope.** Write only inside `ROOT`. Never create or modify anything
    outside it (no `/share/module.8`, no other paths). If a command would write
    outside `ROOT`, stop and report instead.

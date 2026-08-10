@@ -56,9 +56,21 @@ common each one actually is.
    its own; if a clean rebuild is needed it recommends the cleanup for you to get
    approved.
 
-All four rules apply to every step below — the per-step plan must flag any
-out-of-scope path it touches, contain no privileged commands, and surface any
-delete as its own approval-gated step.
+5. **Never leave this node without approval.** Do not `ssh`, `rsh`, or otherwise
+   run commands on another host — not `scc-i01`/`scc-i02`, not a login node, not
+   a compute node — unless the user has approved that exact hop as its own step.
+
+   This is a separate rule from write scope because **hopping hosts discards
+   every constraint the current session operates under**: the job's core
+   allocation and `$NSLOTS`, the `$TMPDIR` you were given, and — during a
+   sandboxed practice run — the sandbox itself. A command that is safely
+   contained here is unconstrained on the other side of an `ssh`. The right move
+   is to stop and tell the user what needs to run elsewhere, and let them start a
+   session there.
+
+All five rules apply to every step below — the per-step plan must flag any
+out-of-scope path it touches, contain no privileged commands, surface any
+delete as its own approval-gated step, and never silently change host.
 
 ## Practice / sandbox mode
 
@@ -288,6 +300,15 @@ tar -xf $ROOT/DIST/<file> -C $ROOT/src --strip-components=1
 ```
 
 ## Step 5 — Build  →  delegate to the `scc-build` sub-agent
+
+> **Container builds have a hard host precondition.** If the package is built from
+> a Singularity `.def` file (`singularity build --fakeroot`), that only works on
+> `scc-i01` or `scc-i02`. Run `hostname` first. If you are not on one of them,
+> **stop and tell the user this install cannot proceed here** — name the two
+> nodes and say they need to start a session on one. Do **not** `ssh` there
+> yourself (operating rule 5). A container that is *pulled* rather than built
+> (`singularity pull docker://…`) has no such restriction and runs anywhere.
+> Details: `.claude/references/containers-singularity.md`.
 
 > **Step 5 is often not a compile.** Pick the reference that matches the package:
 > `references/install-styles.md` (compiled builds, measured shares),

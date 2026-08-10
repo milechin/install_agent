@@ -140,6 +140,12 @@ assert_warn "unpublished pkg.8 installs still ~95 of 559" "lmod.md" \
   "n=\$(comm -23 <(cd /share/pkg.8 && ls -d */*/ 2>/dev/null | sed 's#/\$##' | tr 'A-Z' 'a-z' | sort -u) <(ls /share/module.8/*/*/*.lua 2>/dev/null | sed 's#/share/module.8/[^/]*/##; s#\\.lua\$##' | tr 'A-Z' 'a-z' | sort -u) | wc -l); [ \"\$n\" -ge 60 ] && [ \"\$n\" -le 140 ]"
 assert_fail "the published/unpublished recipe is case-insensitive" "finding-prior-installs.md" \
   "grep -q 'ipath' '$INSREF/finding-prior-installs.md'"
+assert_fail "SKILL.md rule 5 forbids leaving the node without approval" "SKILL.md" \
+  "grep -q 'Never leave this node without approval' '$SKILLMD' && grep -q 'All five rules apply' '$SKILLMD'"
+assert_fail "scc-build.md forbids ssh and knows the build-node exception" "scc-build.md" \
+  "grep -q 'Never change host' '$AGENTMD' && grep -q 'scc-i01' '$AGENTMD'"
+assert_fail "containers ref gives the hostname precondition check" "containers-singularity.md" \
+  "grep -q 'Check the host before proposing a build' '$REPO/.claude/references/containers-singularity.md'"
 assert_fail "SKILL.md requires an AI-ASSIST provenance line in notes.txt" "SKILL.md" \
   "grep -q 'AI-ASSIST:' '$SKILLMD' && grep -q 'INSTALLER:. stays the human' '$SKILLMD'"
 assert_fail "the AI-ASSIST field is documented as non-newpkg" "notes-and-modulefile-template.md" \

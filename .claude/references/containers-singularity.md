@@ -98,6 +98,21 @@ rather than assuming it.
 `scc-i02`"), and RCS's internal procedure begins `ssh scc-i01`. Building from a `.def` file
 has to happen on one of them.
 
+**Check the host before proposing a build:**
+
+```bash
+hostname                      # must be scc-i01 or scc-i02 to build from a .def
+```
+
+Note what this implies for anything automated: the build node is reached by `ssh`,
+not `qrsh`, so **`$NSLOTS` is unset there** and the usual "am I in a job?" test says
+no. That is expected on a build node and is not a reason to refuse — but it does mean
+the core-count checks that apply to a compute-node build do not apply in the same way.
+
+`singularity pull` and `singularity exec` have no such restriction; only builds
+needing `--fakeroot` do. A container install that pulls a prebuilt image from a
+registry runs fine on an ordinary compute node.
+
 ⚠️ **The two sources disagree about sandboxes.** The RCS wiki uses
 `singularity build --sandbox --fakeroot <dir> <sif>`; BU's public building page says
 *"Don't use the `--fakeroot` while unpacking."* Both agree `--fakeroot` is needed to
