@@ -68,6 +68,7 @@ Post install instructions for $package_name:
 | Section | Filled by | Notes |
 |---|---|---|
 | Header block | `newpkg` | `INSTALLER` from `whoami` (a BU username); `INSTALLED`/`UPDATED` from `date +%D`, i.e. `MM/DD/YY` |
+| `AI-ASSIST:` header line | the agent | **Not a `newpkg` field** — added by hand under `INSTALLER:` when an AI agent edited the file. `INSTALLER:` stays the human who approved the install. Format and rules: `SKILL.md`. Zero occurrences in the corpus as of 2026-08 — this is a new convention, not established practice |
 | `General notes` / `Package URL` | `newpkg` prompt 6 | |
 | `Prerequisites for building` | `newpkg` prompt 5, then the installer | Where the real `module load` lines go |
 | Singularity comment | `newpkg` (boilerplate) | Emitted unconditionally by the template, container or not. Installers often delete it: 342 of 546 finished `notes.txt` still carry it — see the false-positive note below |

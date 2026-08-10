@@ -101,8 +101,16 @@ under the skill. The hard rules below override anything in either.
 ## Procedure
 
 1. Verify the compute node (rule 1).
-2. Load the provided modules; confirm each loaded (`module list`). Report and
-   stop if a prerequisite module is missing.
+2. Load the provided modules; confirm each **actually loaded** (`module list`) —
+   `module load` of a nonexistent version is an error you must not walk past.
+   Report and stop if a prerequisite module is missing.
+
+   **Do not work around a missing module by pointing at `/share/pkg.8` directly.**
+   An install tree there may be unpublished on purpose (95 of 559 version dirs
+   have no modulefile): mid-install, abandoned, retired, or internal. Substituting
+   its path into `-I`/`-L`/`LD_LIBRARY_PATH`/`-DXXX_ROOT=` produces a build that
+   works today and breaks for users when that tree moves. Stop and report instead;
+   choosing a different version is the caller's decision.
 3. Run the configure/build/install commands as given, teeing output to the log:
    ```bash
    <build commands> |& tee $ROOT/install/build.log

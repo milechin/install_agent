@@ -130,6 +130,20 @@ assert_fail "SKILL.md routes both reference sets" "SKILL.md" \
   "grep -q '\\.claude/references/' '$SKILLMD' && grep -q 'references/finding-prior-installs.md' '$SKILLMD'"
 assert_fail "SKILL.md does not contradict the notes.txt path convention" "SKILL.md" \
   "! grep -q 'Use absolute .*paths in .notes.txt' '$SKILLMD'"
+assert_fail "SKILL.md requires dependency modules to resolve via module avail/load" "SKILL.md" \
+  "grep -q 'is not a module' '$SKILLMD' && grep -q 'module avail <dep>' '$SKILLMD'"
+assert_fail "lmod.md documents installed-is-not-available" "lmod.md" \
+  "grep -q 'Installed is not the same as available' '$REPO/.claude/references/lmod.md'"
+# Case-folded on both sides: /share/pkg.8/r/4.5.2 publishes as R/4.5.2, and a
+# case-sensitive comm counts all four R versions as unpublished (95 vs 99).
+assert_warn "unpublished pkg.8 installs still ~95 of 559" "lmod.md" \
+  "n=\$(comm -23 <(cd /share/pkg.8 && ls -d */*/ 2>/dev/null | sed 's#/\$##' | tr 'A-Z' 'a-z' | sort -u) <(ls /share/module.8/*/*/*.lua 2>/dev/null | sed 's#/share/module.8/[^/]*/##; s#\\.lua\$##' | tr 'A-Z' 'a-z' | sort -u) | wc -l); [ \"\$n\" -ge 60 ] && [ \"\$n\" -le 140 ]"
+assert_fail "the published/unpublished recipe is case-insensitive" "finding-prior-installs.md" \
+  "grep -q 'ipath' '$INSREF/finding-prior-installs.md'"
+assert_fail "SKILL.md requires an AI-ASSIST provenance line in notes.txt" "SKILL.md" \
+  "grep -q 'AI-ASSIST:' '$SKILLMD' && grep -q 'INSTALLER:. stays the human' '$SKILLMD'"
+assert_fail "the AI-ASSIST field is documented as non-newpkg" "notes-and-modulefile-template.md" \
+  "grep -q 'AI-ASSIST' '$INSREF/notes-and-modulefile-template.md'"
 assert_fail "scc-build.md states the CPU reaper threshold, not a paraphrase" "scc-build.md" \
   "grep -q 'requested cores + 1' '$AGENTMD' && grep -q '5 minutes' '$AGENTMD'"
 assert_fail "scc-build.md requires cache redirection to \$TMPDIR" "scc-build.md" \

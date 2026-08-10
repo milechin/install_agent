@@ -54,6 +54,38 @@ math-eng  programming  rcstools  statistics  test  utilities  visualization
 and `test` (see [newpkg.md](../skills/scc-install-from-source/references/newpkg.md)). The category determines which
 `/share/module.8/<category>/` directory a package's modulefile symlink goes into.
 
+## Installed is not the same as available
+
+A directory under `/share/pkg.8` is **not** evidence that a module exists. What
+publishes software to users is the modulefile symlink under `/share/module.8/<category>/`
+reached via `MODULEPATH` — not the install tree.
+
+**95 of 559** versioned `/share/pkg.8/<pkg>/<version>/` directories have no
+corresponding published modulefile (measured 2026-08; ~18%). Real examples:
+`r/4.5.2`, `freesurfer/7.3.2_CentOS-8`, `matlab/MSH_new`, `beast2/2.7.5`,
+`libsbml/5.19.17_gcc-12.2.0`.
+
+An install tree can be unpublished because it is mid-install, was staged and
+abandoned, is retired, is an internal or per-user build, or is a variant kept only
+as a build input. **The directory alone tells you nothing about which.**
+
+Two ways a package can look present but not be loadable:
+
+- **No symlink at all** — the install exists, nothing points to it.
+- **Published only under `test`** — `/share/module.8/test` is deliberately off the
+  default `MODULEPATH` (see [MODULEPATH](#modulepath)), so a modulefile staged there
+  is not available to users either.
+
+The authoritative check is the module system, not the filesystem:
+
+```bash
+module avail <name>            # does any version resolve?
+module load <name>/<version>   # does this exact version resolve?
+```
+
+`module avail` reports what `MODULEPATH` actually exposes, which is the same thing
+a user gets. `ls /share/pkg.8/<name>` does not.
+
 ## The `SCC_<PKG>_*` variables
 
 Existing modulefiles export a standard set of variables, and **other packages' builds
@@ -281,6 +313,14 @@ grep -n 'SCC_OPENSSL' /share/pkg.8/openssl/3.0.8/notes.txt
 grep -n 'prepend_path\|setenv\|whatis' /share/pkg.8/palm/25.10/modulefile.lua
 ls -l $LMOD_PKG/libexec/SitePackage.lua                              # the site customizations
 grep -n 'sandbox_registration' $LMOD_PKG/libexec/SitePackage.lua     # the 4 custom functions
+
+# "installed is not the same as available" -- recount the unpublished installs.
+# Both sides are case-folded: pkg.8/r/4.5.2 is published as R/4.5.2, and comparing
+# case-sensitively misreports published packages as unpublished (4 of them here).
+comm -23 <(cd /share/pkg.8 && ls -d */*/ | sed 's#/$##' | tr 'A-Z' 'a-z' | sort -u) \
+         <(ls /share/module.8/*/*/*.lua | sed 's#/share/module.8/[^/]*/##; s#\.lua$##' \
+           | tr 'A-Z' 'a-z' | sort -u) \
+  | wc -l                                   # 95 of 559 as of 2026-08
 ```
 
 ## Further reading

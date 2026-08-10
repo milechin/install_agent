@@ -103,6 +103,15 @@ related package. **Read a prior `notes.txt` first** — it is both the recipe an
 the historical record. Canonical worked example: `/share/pkg.8/palm/25.10/`
 (`notes.txt` = recipe, `modulefile.lua` = env-var/prereq conventions).
 
+**Prefer prior versions that were actually published.** Run `module avail <pkg>`
+and weight those versions first: a published install was finished and promoted,
+while an unpublished tree may be mid-install, abandoned, retired, or internal
+(95 of 559 version dirs are unpublished). A recipe copied out of an abandoned
+install fails *silently* — it looks identical to a working one. If an
+unpublished note is all you have, use it, but corroborate before adopting it and
+record the source in your own `notes.txt`. Recipes:
+`references/finding-prior-installs.md`.
+
 ### Bundled references (read on demand)
 
 References live in two places, and the split matters:
@@ -238,6 +247,30 @@ libs) and record the exact `module load` lines in the `Prerequisites` section of
 dependency has no module, build it from source into the package dir (no `sudo`,
 no OS package manager — see operating rule 3).
 
+**Every dependency must resolve through the module system — verify, don't assume.**
+
+```bash
+module avail <dep>              # what versions are actually published?
+module load <dep>/<version>     # must succeed, for the exact version you will use
+```
+
+- **A directory under `/share/pkg.8` is not a module.** 95 of 559 installed
+  version dirs have no published modulefile (~18%) — mid-install, abandoned,
+  retired, or internal builds. Finding `/share/pkg.8/<dep>/<ver>/` and concluding
+  the dependency is available is a mistake that surfaces later as a broken module
+  for users, not as a build failure for you.
+- **Never substitute a `/share/pkg.8/...` path for an unavailable module** — do not
+  point `-I`, `-L`, `LD_LIBRARY_PATH`, or a `-DXXX_ROOT=` at another package's
+  install tree because its module will not load. That tree carries no stability
+  promise and can be moved or removed without notice.
+- **`/share/module.8/test` does not count.** It is off the default `MODULEPATH`, so
+  a dependency staged there is not available to users.
+- If the version you need is unpublished, the choices are: use a published version,
+  build the dependency from source into your own package dir, or ask the owner to
+  publish it. Record which you chose in `notes.txt`.
+
+Details and the measurement: `.claude/references/lmod.md`.
+
 ## Step 4 — Download & unpack (writes inside the package dir)
 
 > Which shape applies — unpack to `src/`, unpack straight into `install/`, a
@@ -344,6 +377,28 @@ known/accepted failures (as the PALM notes do).
 - Complete every `notes.txt` section (Prerequisites, Building, Post-install
   Tests, Package configuration, Modulefile customization). Keep it honest:
   record what was actually run, skipped steps, and any failures.
+- **Record AI provenance.** Add an `AI-ASSIST:` line to the `notes.txt` header
+  block, directly under `INSTALLER:`:
+  ```
+  INSTALLER: <the staff member who ran and approved the install>
+  AI-ASSIST: Claude Code <cli-version> / <model-id>, scc-install-from-source
+  ```
+  Rules:
+  - **`INSTALLER:` stays the human.** Accountability for the install belongs to
+    the person who approved each step, not the tool. `AI-ASSIST:` is additive.
+  - **Get the version from the tool, not from memory:** run `claude --version`
+    for the CLI string. For the model, use the exact ID (e.g.
+    `claude-opus-5[1m]`). If you cannot determine either with certainty, write
+    `unknown` — a guessed version is worse than an absent one, because someone
+    debugging this install a year from now will trust it.
+  - One line per session that materially edited the file. If a later session
+    revises the install, append a second `AI-ASSIST:` line rather than
+    overwriting the first, and update `UPDATED:`.
+
+  Why the header and not a free-text remark: it makes the corpus auditable —
+  `grep -l '^AI-ASSIST:' /share/pkg.8/*/*/notes.txt` finds every AI-assisted
+  install, which is what you want when a tool turns out to have a systematic
+  blind spot.
 - Re-check permissions on the whole `$ROOT`.
 - > Out-of-scope write — requires explicit approval. Promote the modulefile to
   > production once tests pass:

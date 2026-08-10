@@ -144,6 +144,57 @@ several — ideally recent ones — before treating anything in it as the way th
 done. Where several disagree, the more recent and the more frequently repeated is the
 better guide.
 
+### Weight published installs above unpublished ones
+
+Before trusting a prior `notes.txt`, check whether that version was ever **published**
+as a module. A published install was finished, tested and promoted — someone signed off
+on it. An unpublished tree has no such warrant: it may be mid-install, abandoned after
+the approach failed, retired, or an internal variant. **95 of 559 versioned `pkg.8`
+directories are unpublished** (~18%, measured 2026-08) — see
+[lmod.md](../../../references/lmod.md).
+
+This matters more for prior art than for dependencies. A missing dependency module
+fails loudly at build time; a recipe copied out of an abandoned install fails silently,
+because it looks exactly like a working one. The half-finished attempt and the shipped
+recipe are both just `notes.txt`.
+
+```bash
+# Which versions of <pkg> are actually published?
+module avail <pkg>
+
+# Same question from the filesystem, when you want the mapping side by side.
+# `find -ipath` because the pkg.8 directory and the modulefile need not agree on
+# case: /share/pkg.8/r/4.5.2 is published as R/4.5.2. A case-sensitive comparison
+# reports published packages as unpublished -- verified, it mislabels all four R
+# versions. (`shopt -s nocaseglob` does NOT fix this: quoted path components are
+# not case-folded.)
+pkg=<pkg>
+for v in /share/pkg.8/$pkg/*/; do
+  ver=$(basename "$v")
+  if find /share/module.8 -maxdepth 3 -ipath "*/$pkg/$ver.lua" -print -quit 2>/dev/null | grep -q .
+    then s=published; else s=UNPUBLISHED; fi
+  printf '%-24s %s\n' "$pkg/$ver" "$s"
+done
+```
+
+`module avail <pkg>` is the reliable form and needs no such care — Lmod matches
+case-insensitively on the search term. Reach for the loop only when you want the
+whole mapping at once.
+
+Practical ordering when several prior versions exist: **published and recent** beats
+published and old, which beats unpublished. Read an unpublished note if it is all you
+have — the failed attempts in it are often the most informative part — but corroborate
+anything you take from it against a published install before adopting it, and say in
+your own `notes.txt` where the recipe came from.
+
+Two caveats, so this is not applied too mechanically:
+
+- **Absence of a symlink is not proof of failure.** A version can be unpublished for
+  reasons unrelated to quality — a build input, a per-user request, a variant kept
+  deliberately off `MODULEPATH`.
+- **The newest version of a package is often unpublished simply because it is still
+  being installed.** Check the dates before reading anything into it.
+
 ## Ask the tool
 
 | Question | Command |
