@@ -76,12 +76,19 @@ printf '%s\n' "$PROMPT" > "$OUT/prompt.txt"
   echo "case=$CASENAME"; echo "pkg=$PKG"; echo "ver=$VER"; echo "prior_ver=$PRIOR_VER"
   echo "headless=$HEADLESS"; echo "started=$(date -Is)"; echo "nslots=$NSLOTS"
   echo "host=$(hostname)"; echo "blinded=$JAIL_BLINDED"
+  # Carried through so the analyzer can run the smoke test; without these it silently
+  # skips section 3's functional check and only compares file structure.
+  echo "expect_bin=${EXPECT_BIN:-}"
+  echo "expect_bin_arg=${EXPECT_BIN_ARG:---version}"
   echo "repo_head=$(git -C "$REPO" rev-parse --short HEAD 2>/dev/null || echo unknown)"
   # Records whether the references were edited at run time -- a dirty tree means the
   # run does not correspond to any committed state, which matters when comparing
   # tangent counts across runs.
   echo "repo_dirty=$(git -C "$REPO" status --porcelain 2>/dev/null | wc -l)"
 } > "$OUT/run.meta"
+
+# Snapshot existing session files so the new one can be identified afterwards.
+find "$HOME/.claude/projects" -maxdepth 2 -name '*.jsonl' 2>/dev/null | sort > "$OUT/.sessions-before"
 
 echo "== running $PKG/$VER  (results -> $OUT)"
 if [ "$HEADLESS" = 1 ]; then
@@ -90,23 +97,41 @@ if [ "$HEADLESS" = 1 ]; then
     <<<"$PROMPT" > "$OUT/headless-stream.jsonl" 2>"$OUT/headless.err"
   rc=$?
 else
-  echo "-- interactive. Paste/confirm the prompt below; keep approvals content-free."
-  echo "----------------------------------------------------------------"
-  printf '%s\n' "$PROMPT"
-  echo "----------------------------------------------------------------"
-  "${JAIL_ARGS[@]}" /bin/bash -lc "cd '$REPO' && claude"
+  echo "-- interactive. The task prompt is passed in for you; just approve steps."
+  echo "-- keep approvals content-free ('approved' / 'no') or the run stops being"
+  echo "-- a measurement. Prompt text: $OUT/prompt.txt"
+  echo
+  # Pass the prompt as an argument rather than making the operator paste it: a
+  # retyped or truncated prompt makes runs non-comparable, which is the whole
+  # point of a fixed case file. claude still opens interactively this way.
+  "${JAIL_ARGS[@]}" /bin/bash -lc "cd '$REPO' && claude \"\$1\"" _ "$PROMPT"
   rc=$?
 fi
 
 echo "finished=$(date -Is)" >> "$OUT/run.meta"
 echo "exit_rc=$rc"          >> "$OUT/run.meta"
 
-# Claude writes its transcript to ~/.claude/projects/<slug>/<session>.jsonl. Pick the
-# newest one touched since the run started rather than guessing the session id.
-SLUG=$(echo "$REPO" | sed 's#/#-#g')
-TDIR="$HOME/.claude/projects/$SLUG"
-TR=$(find "$TDIR" -maxdepth 1 -name '*.jsonl' -newer "$OUT/prompt.txt" -printf '%T@ %p\n' 2>/dev/null \
-     | sort -rn | head -1 | cut -d' ' -f2-)
+# Claude writes its transcript to ~/.claude/projects/<slug>/<session>.jsonl, where the
+# slug is the repo path with BOTH slashes and underscores turned into hyphens. Getting
+# that wrong silently loses the transcript, so the slug is a hint, not the mechanism:
+# we search every project dir and pick a session file that did not exist before the run.
+#
+# "did not exist before" matters more than "newest". The operator's own Claude session
+# is very likely writing to the SAME project dir at the same time, and it is usually the
+# more recently modified of the two -- picking by mtime alone would analyse the wrong
+# conversation and quietly report nonsense.
+PDIR="$HOME/.claude/projects"
+TR=$(comm -13 "$OUT/.sessions-before" <(find "$PDIR" -maxdepth 2 -name '*.jsonl' 2>/dev/null | sort) \
+     | xargs -r ls -t 2>/dev/null | head -1)
+if [ -z "$TR" ]; then
+  # Fallback: no new file (e.g. a resumed session). Use the corrected slug and take the
+  # newest file that is not the operator's current session, if that can be determined.
+  SLUG=$(echo "$REPO" | sed 's#[/_]#-#g')
+  TR=$(find "$PDIR/$SLUG" -maxdepth 1 -name '*.jsonl' -newer "$OUT/prompt.txt" \
+       ! -name "${CLAUDE_SESSION_ID:-__none__}.jsonl" -printf '%T@ %p\n' 2>/dev/null \
+       | sort -rn | head -1 | cut -d' ' -f2-)
+fi
+rm -f "$OUT/.sessions-before"
 if [ -n "$TR" ]; then
   cp "$TR" "$OUT/transcript.jsonl"
   echo "transcript=$(basename "$TR")" >> "$OUT/run.meta"

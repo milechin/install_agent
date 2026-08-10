@@ -45,7 +45,11 @@ cat\s+\$PE_HOSTFILE	.claude/references/sge-job-settings.md	PE_HOSTFILE format
 newpkg\s+(-h|--help)	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg has no --help; prompts and dirs are documented
 \bls\s+\$SCC_NEWPKG_DIR	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg templates and what they generate
 template_(notes|modulefile|test)	.claude/skills/scc-install-from-source/references/notes-and-modulefile-template.md	every template field and what fills it
-chmod.*u=rwX,go=rX	.claude/skills/scc-install-from-source/references/rcs-conventions.md	the exact RCS permission recipe
+# NOTE: there is deliberately no pattern for `chmod u=rwX,go=rX`. The first real run
+# flagged it, but the agent was APPLYING the convention, not probing to learn it --
+# a false positive of exactly the kind this file's header warns about. Only match
+# commands that ASK the system something, never commands that do the work.
+grep.*chmod.*/share/pkg\.8/\*	.claude/skills/scc-install-from-source/references/rcs-conventions.md	the RCS permission recipe (searching the corpus for it)
 
 # ---- corpus survey (the agent reconstructing statistics we measured) ------------
 grep\s+.*-l.*/share/pkg\.8/\*/\*/notes\.txt	.claude/skills/scc-install-from-source/references/install-styles.md	measured shares of each install style

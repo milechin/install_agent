@@ -5,12 +5,17 @@ BU [Shared Computing Cluster (SCC)](https://www.bu.edu/tech/support/research/com
 Audience: RCS staff.
 
 This repo is **not** an application — it is a collection of agent definitions
-that drive software installs into `/share/pkg.8`. The two pieces are:
+that drive software installs into `/share/pkg.8`, plus the reference material
+they read and the tooling that keeps that material honest:
 
-| File | Role |
+| Path | Role |
 |------|------|
 | [`.claude/skills/scc-install-from-source/SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) | The 9-step install playbook (research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
-| [`.claude/agents/scc-build.md`](.claude/agents/scc-build.md) | Sub-agent that runs the approved compile inside the interactive job and reports back. |
+| [`.claude/agents/scc-build.md`](.claude/agents/scc-build.md) | Sub-agent that runs the approved build inside the interactive job and reports back. |
+| [`.claude/references/`](.claude/references/) | Eight **general SCC facts** files — environment, Lmod, SGE, troubleshooting, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral; usable by any skill. |
+| [`.claude/skills/scc-install-from-source/references/`](.claude/skills/scc-install-from-source/references/) | Six **install-process** files — `newpkg`, the templates, install styles, testing/promotion, finding prior installs, and RCS conventions. |
+| [`scripts/check-references.sh`](scripts/check-references.sh) | Proves the references are **accurate** — 122 read-only assertions. |
+| [`tests/`](tests/) | Proves the references are **sufficient** — runs the agent against a real install and scores where it had to go looking. See [`tests/README.md`](tests/README.md). |
 
 ---
 
@@ -24,8 +29,8 @@ agents) live under a `.claude/` directory that Claude can see — either the
 
 If you clone this repo and run `claude` **from inside it**, the skill and agent
 are picked up automatically from this repo's `.claude/` — no install step
-needed. This is the simplest path and what the [Running an install](#running-an-install)
-section below assumes.
+needed. This is the simplest path and what the
+[Sandbox (practice) mode](#sandbox-practice-mode--start-here) section below assumes.
 
 ```bash
 git clone <this-repo-url> install_agent
@@ -153,3 +158,45 @@ approval-gated symlink steps that expose the modulefile under
 See [`CLAUDE.md`](CLAUDE.md) for the full SCC environment facts and operating
 rules, and [`SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) for the
 complete step-by-step playbook.
+
+---
+
+## Keeping the references honest
+
+Two tools, answering two different questions.
+
+### Are the references accurate?
+
+```bash
+./scripts/check-references.sh              # structural assertions
+./scripts/check-references.sh --corpus     # + /share/pkg.8 frequency bands
+./scripts/check-references.sh --self-test  # prove the assertions can fail
+```
+
+`FAIL` means a structural claim broke; `WARN` means a quantity drifted
+legitimately. **Strictly read-only** — it never submits a job, runs `newpkg`, or
+provokes a reaper. Run it after editing any reference.
+
+### Are the references *sufficient*?
+
+Accuracy is not the same as completeness. The test framework in
+[`tests/`](tests/) answers the other question: when the agent actually installs
+something, does it find what it needs in the references, or does it wander off
+probing the system to reconstruct facts we already documented? Every such probe
+is a finding about the **documentation**, not the agent.
+
+```bash
+qrsh -P <project> -pe omp 4                              # builds need a compute node
+./tests/verify-jail.sh   tests/cases/samtools-1.23.env   # prove the sandbox first
+./tests/run-install-test.sh tests/cases/samtools-1.23.env
+python3 tests/analyze-run.py tests/results/<run>/
+```
+
+The run happens inside a `bwrap` jail where `/share` and the repo are read-only,
+`sandbox/` is the only writable path, and the target version's directory is
+mounted empty so the agent cannot read the finished answer. Blocked writes are
+**recorded** — an `EROFS` in the report is evidence of what an unjailed run would
+have done to production.
+
+Full details, including how to read a report and how to add a case:
+[`tests/README.md`](tests/README.md).

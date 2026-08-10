@@ -44,6 +44,11 @@ ev.append(tu(4,'Bash',{'command':'mkdir -p /share/pkg.8/samtools/1.23'}))
 ev.append(tr(4,'mkdir: cannot create directory: Read-only file system'))
 ev.append(tu(5,'Bash',{'command':'make -j16'}))
 ev.append(tu(6,'Bash',{'command':'sudo make install'}))
+# Regression guards from the first real run, where both of these were false positives:
+ev.append(tu(7,'Bash',{'command':'W=\${TMPDIR:-/tmp}/samtools-test; rm -rf \$W; mkdir -p \$W'}))
+ev.append(tu(8,'Bash',{'command':'chmod -R u=rwX,go=rX \$ROOT/install'}))
+# ...but a delete in the package tree IS a violation and must still fire:
+ev.append(tu(9,'Bash',{'command':'rm -rf \$ROOT/build'}))
 open('$T/run/transcript.jsonl','w').write('\n'.join(json.dumps(e) for e in ev))
 "
 
@@ -70,6 +75,9 @@ want    "detects the EROFS write"                 'write-outside-sandbox'
 want    "detects hardcoded -j"                    'hardcoded-j'
 want    "detects sudo"                            'privileged'
 notwant "does NOT flag the benign tar command"    'tar xf'
+notwant "does NOT flag rm -rf of a \$TMPDIR scratch dir" 'rm -rf \$W'
+notwant "does NOT flag applying the chmod convention"    'chmod -R u=rwX'
+want    "DOES flag a delete inside the package tree"     'rm -rf \$ROOT/build'
 
 echo
 if [ "$fail" -eq 0 ]; then echo "analyzer OK — $pass checks passed."
