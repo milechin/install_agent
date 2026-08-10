@@ -1,20 +1,28 @@
 ---
 name: scc-install-from-source
 description: >
-  Install software from source on the BU Shared Computing Cluster (SCC) into
-  /share/pkg.8 following RCS staff conventions: scaffold the package with the
-  `newpkg` tool, resolve module prerequisites, build inside an interactive job,
-  fill in the generated modulefile.lua and notes.txt, set permissions, test via
-  the module.8/test tree, and promote to production. Use when asked to
-  install/build/compile a package from source on the SCC, add a new version of
-  an existing /share/pkg.8 package, or write an SCC modulefile. Assumes Claude
+  Install software on the BU Shared Computing Cluster (SCC) into /share/pkg.8 as
+  an Lmod module, following RCS staff conventions: scaffold the package with the
+  `newpkg` tool, resolve module prerequisites, build or unpack inside an
+  interactive job, fill in the generated modulefile.lua and notes.txt, set
+  permissions, test via the module.8/test tree, and promote to production. Covers
+  every install shape used on the SCC — compiling from source, prebuilt binary
+  tarballs, Singularity containers, and language-runtime installs (pip, venv,
+  conda, R, MATLAB) — since a plain compile is a minority of installs. Use when
+  asked to install/build/compile/package software on the SCC, add a new version
+  of an existing /share/pkg.8 package, or write an SCC modulefile. Assumes Claude
   is already running inside an interactive job on a compute node.
 ---
 
-# SCC source install (RCS staff)
+# SCC software install (RCS staff)
 
-Playbook for installing software **from source** on the BU SCC into
-`/share/pkg.8`, exposed to users via Lmod modulefiles. Audience: RCS staff.
+Playbook for installing software on the BU SCC into `/share/pkg.8`, exposed to
+users via Lmod modulefiles. Audience: RCS staff.
+
+The skill is named "from source" for historical reasons, but it covers **every
+install shape**: compiling, prebuilt tarballs, containers, and language-runtime
+installs. Step 5 picks the shape — see `references/install-styles.md` for how
+common each one actually is.
 
 ## Operating rules (REQUIRED — do not skip)
 
@@ -79,6 +87,7 @@ Notes for practice mode:
 - Run `newpkg` from `$SANDBOX/pkg.8`. It will warn *"We are not in
   /share/pkg.8. Continue?"* — answer `y`. The generated `notes.txt` /
   `modulefile.lua` bake in this sandbox `$PWD`, so the install is self-contained.
+  The mechanism behind that warning: `references/newpkg.md`.
 - `newpkg` still *reads* prior metadata from the real `/share/pkg.8/<pkg>`
   (category/desc/url/keywords) read-only — that's expected and harmless.
 - The write-scope rule still applies, scoped to the sandbox package dir; the
@@ -94,6 +103,53 @@ related package. **Read a prior `notes.txt` first** — it is both the recipe an
 the historical record. Canonical worked example: `/share/pkg.8/palm/25.10/`
 (`notes.txt` = recipe, `modulefile.lua` = env-var/prereq conventions).
 
+### Bundled references (read on demand)
+
+References live in two places, and the split matters:
+
+- **`.claude/references/`** — **general SCC facts**, true regardless of what you are
+  doing. Each ends with a `## When installing software` section holding the
+  install-specific implications, so the body stays task-neutral.
+- **`.claude/skills/scc-install-from-source/references/`** — the **install process
+  itself**: the tooling, the artifacts it produces, and RCS practice.
+
+Every file closes with the commands that re-verify its claims. `rcs-conventions.md`
+holds staff practice, labeled as such.
+
+**Path convention below:** a bare `references/X.md` means this skill's own
+directory; `.claude/references/X.md` means the shared general set.
+
+**General SCC facts** — `.claude/references/`
+
+| File | Read it when |
+|------|--------------|
+| `scc-environment.md` | Orienting: OS, `/share` layout, the `.7`/`.8`/`.9` suffix convention, `$TMPDIR`, quotas. |
+| `lmod.md` | Anything module-related: `MODULEPATH`, categories, `SCC_<PKG>_*`, modulefile anatomy, site Lmod functions, compilers. |
+| `sge-job-settings.md` | Reading a job and requesting resources: `NSLOTS`, `PE`, `h_rt`, `qstat`, `qconf`. |
+| `troubleshooting.md` | **Something died.** Reaper thresholds, exit 137, OOM vs reaper, `Eqw`, `qacct` memory fields, quotas. |
+| `gpu-and-cuda.md` | GPUs are involved — hardware, compute capabilities, `$CUDA_VISIBLE_DEVICES`, exclusive-process mode. |
+| `mpi-and-openmp.md` | MPI or OpenMP — compiler/MPI pairing, PEs, placement, `xthi`. |
+| `containers-singularity.md` | Containers — what `scc-singularity` does, build nodes, def files. |
+| `language-ecosystems.md` | The package is Python, R, Perl or MATLAB — pip prefixes, venv/conda, wrapper scripts. |
+
+**The install process** — `.claude/skills/scc-install-from-source/references/`
+
+| File | Read it when |
+|------|--------------|
+| `finding-prior-installs.md` | **Before step 1, always.** How to search the prior installs, and how to read RCS's private wikis with `gh`. |
+| `newpkg.md` | Scaffolding: prompts, keyword rewriting, exactly what gets created. |
+| `install-styles.md` | Deciding *how* to install a compiled package — shapes, autotools/cmake, `third-party` sub-prefixes, parallel builds. |
+| `notes-and-modulefile-template.md` | Filling in `notes.txt` / `modulefile.lua` — every template field and its source. |
+| `testing-and-promotion.md` | `test.qsub`, PkgAutoTest, the staging tree, promotion symlinks. |
+| `rcs-conventions.md` | **Convention, not fact.** Arch flags, licenses, permissions, how to write notes, container packaging. |
+
+The operating rules above always win over anything in `references/`.
+
+RCS's own installation wiki (`bu-rcs/software_installation`) is the authority behind much
+of this, and it is a **private** repo. `finding-prior-installs.md` records how to read it
+with the `gh` module and the user's credentials — do that when a procedural question isn't
+answered here, rather than guessing.
+
 ## Hard preconditions (check before proposing step 1)
 
 1. **Must be on a compute node, not a login node.** Builds never run on login
@@ -104,13 +160,29 @@ the historical record. Canonical worked example: `/share/pkg.8/palm/25.10/`
    If `NSLOTS` is unset or the host is a login node (`scc1`, `scc2`, `scc4`,
    `scc-ondemand*`, `geo`, etc.), **stop** and tell the user to start an
    interactive job (`qrsh`) and launch Claude inside it. The user sets this up.
+   Why `NSLOTS` is the test, and the rest of the job environment:
+   `.claude/references/sge-job-settings.md`.
 2. `NSLOTS` is the core count for every parallel build — use `make -j$NSLOTS`,
-   `%make_options -j $NSLOTS`, etc. Never hardcode a job count.
+   `%make_options -j $NSLOTS`, etc. Never hardcode a job count. This is
+   **enforced**: a compute-node reaper terminates jobs that use more processors
+   than they were allocated, so overshooting loses the build. Login nodes kill
+   any process past 15 minutes of CPU time. Exact thresholds:
+   `.claude/references/troubleshooting.md`.
+3. **Check the wall clock before a long build.** The `qrsh`/`qsub` default is
+   **12 hours** (`-l h_rt=hh:mm:ss` to override) and builds in the corpus run
+   for hours. If the job may not have enough time left, say so and let the user
+   restart with a longer limit rather than losing the build mid-compile.
 
 ## Step 1 — Research (read-only)
 
+> Search recipes: `references/finding-prior-installs.md`. Bound every corpus
+> grep to `/share/pkg.8/*/*/notes.txt` — a bare `grep -r /share/pkg.8` takes
+> over two minutes.
+
 - List existing installs: `ls /share/pkg.8/<pkg>/`, then read the most recent
   `notes.txt`. Reuse its prerequisites, compiler choice, and quirks.
+- No prior version? Find packages that solved the same problem — same build
+  system, same dependency, same install style.
 - Find the upstream source URL and the target version's tarball.
 - **Compiler choice:** follow what the prior `notes.txt` / upstream docs specify.
   If unspecified, default to the **system gcc**. Discover toolchains and
@@ -122,6 +194,7 @@ the historical record. Canonical worked example: `/share/pkg.8/palm/25.10/`
 
 > Out-of-scope write: `newpkg` creates the package directory under
 > `/share/pkg.8`. Propose the exact answers and get approval before running it.
+> Full tool behavior: `references/newpkg.md`.
 
 `newpkg` creates the directory structure (`DIST build install src test`) and
 pre-populates `notes.txt` and `modulefile.lua` from templates, auto-filling
@@ -136,17 +209,10 @@ module load newpkg
 newpkg
 ```
 
-`newpkg` prompts, in order:
-
-| Prompt | Notes |
-|--------|-------|
-| Package Name | forced lowercase |
-| Package Version | rejects blank / existing version |
-| Package Category | one of: programming, libraries, statistics, math-eng, bioinformatics, chemistry, gis, imaging, visualization, utilities, hadoop, machine-learning |
-| Package Short Desc | pre-filled from prior install |
-| Package Prereqs | space/comma list of `mod/ver`; `none`/blank for none. Drives the modulefile prereq guard. |
-| Package URL | pre-filled from prior install |
-| Package Keywords | pre-filled; OS + category auto-prepended |
+It prompts, in order, for: **name, version, category, short description,
+prereqs, URL, keywords**. `references/newpkg.md` documents each field, the valid
+category list, and the keyword rewriting — read it before proposing answers
+rather than reproducing the list here.
 
 `newpkg` is **interactive** (`read` prompts). Preferred: let the user run it, or
 run it yourself and answer each prompt. Only feed it non-interactively
@@ -154,22 +220,17 @@ run it yourself and answer each prompt. Only feed it non-interactively
 value is valid — invalid category/version re-prompt, and piped values overwrite
 the pre-filled desc/url/keywords.
 
-Resulting tree at `/share/pkg.8/<pkg>/<version>/` (your writable scope):
-
-| Path | Purpose |
-|------|---------|
-| `DIST/` | Pristine upstream source tarballs. |
-| `src/` | Unpacked / staged source. |
-| `build/` | Out-of-tree build dir (cmake/autotools). |
-| `install/` | The install prefix (`--prefix`). |
-| `test/` | Scratch for post-install tests (seeded with `test.qsub`, `doc/`). |
-| `notes.txt` | Generated recipe/record — you fill in Building & Post-install. |
-| `modulefile.lua` | Generated scaffold — you complete env vars and paths. |
+The resulting `/share/pkg.8/<pkg>/<version>/` — `DIST/` `src/` `build/`
+`install/` `test/` plus `notes.txt` and `modulefile.lua` — is **your writable
+scope**. What each directory is for: `.claude/references/scc-environment.md`.
 
 Create `install/scripts/` (inside the package dir) if the package ships a
 user-side setup script.
 
 ## Step 3 — Resolve prerequisites
+
+> Toolchain inventory, compiler-suffixed MPI naming, and the load-order gotcha
+> (some modules set `CC`/`CXX`): `.claude/references/lmod.md`.
 
 `module load` the dependency modules the build needs (compiler, MPI, math/IO
 libs) and record the exact `module load` lines in the `Prerequisites` section of
@@ -178,6 +239,12 @@ dependency has no module, build it from source into the package dir (no `sudo`,
 no OS package manager — see operating rule 3).
 
 ## Step 4 — Download & unpack (writes inside the package dir)
+
+> Which shape applies — unpack to `src/`, unpack straight into `install/`, a
+> prebuilt tarball, a container pull, or a language-runtime install:
+> `references/install-styles.md` and `.claude/references/language-ecosystems.md`.
+> Unpacking into `install/` is the single most common shape in the corpus, so do
+> not assume `src/`.
 
 Download the pristine tarball into `DIST/`, then unpack into `src/` (or into
 `install/` if upstream's own installer manages its tree, as PALM does):
@@ -189,6 +256,14 @@ tar -xf $ROOT/DIST/<file> -C $ROOT/src --strip-components=1
 
 ## Step 5 — Build  →  delegate to the `scc-build` sub-agent
 
+> **Step 5 is often not a compile.** Pick the reference that matches the package:
+> `references/install-styles.md` (compiled builds, measured shares),
+> `.claude/references/language-ecosystems.md` (Python/R/Perl/MATLAB),
+> `.claude/references/mpi-and-openmp.md`, `.claude/references/gpu-and-cuda.md`,
+> `.claude/references/containers-singularity.md`. Arch-flag practice:
+> `references/rcs-conventions.md`. If the build dies unexpectedly:
+> `.claude/references/troubleshooting.md`.
+
 Propose the build commands first. On approval, hand `scc-build` everything it
 needs to run non-interactively: the module-load lines, the build directory, the
 configure/cmake/make commands, the install prefix (`$ROOT/install`), and the log
@@ -199,6 +274,9 @@ independently if a step needs adjustment.
 
 ## Step 6 — Permissions (inside the package dir)
 
+> Practice and rationale — including the license file, which belongs in
+> `install/` at this point: `references/rcs-conventions.md`.
+
 Files **world-readable, owner-writable only**; executables **world-executable**:
 ```bash
 chmod -R u=rwX,go=rX $ROOT/install
@@ -206,7 +284,18 @@ chmod -R a+X $ROOT/install/bin
 ```
 (`X` sets the execute bit only on directories and already-executable files.)
 
+If the install produced `share/man` but no `man/`, symlink it — and **never set
+`MANPATH`**; man pages resolve automatically with the symlink in place:
+```bash
+cd $ROOT/install && ln -s share/man man
+```
+
 ## Step 7 — Modulefile
+
+> `.claude/references/lmod.md` (variable naming, the `SCC_<PKG>_*` set, worked blocks)
+> and `references/notes-and-modulefile-template.md` (every template field and
+> what fills it). Note `<PKG>` is uppercased with hyphens → underscores:
+> `aocl-blas` → `SCC_AOCL_BLAS_*`.
 
 Complete the generated `modulefile.lua` (inside the package dir). It already has
 the `help`/`whatis` blocks, the prereq guard (from your `newpkg` prereqs), and
@@ -227,17 +316,30 @@ the `help`/`whatis` blocks, the prereq guard (from your `newpkg` prereqs), and
 
 ## Step 8 — Test
 
+> `references/testing-and-promotion.md` — `test.qsub` must print the literal
+> word `Passed` **and nothing else**; PkgAutoTest fails a test that emits any
+> other line.
+
 In a clean scratch dir (`$TMPDIR` or `$ROOT/test`):
 ```bash
 module use /share/module.8/test
 module load <prereqs>
-module load <pkg>/<version>
+module --ignore-cache load <pkg>/<version>
 ```
-Run the package's smoke test / suite. Record expected vs actual in the
+`--ignore-cache` is needed because Lmod caches the module tree — a symlink created
+moments ago may otherwise be invisible.
+
+Run the package's smoke test / suite. Also fill in `test/test.qsub` (it ships as a
+`xyz/0.0.0` stub): it must take a log path as `$1`, send all software output there
+with `&>>`, print **only** `Passed`/`Error` on stdout, and write nothing into the
+test directory — see `references/testing-and-promotion.md`. Record expected vs actual in the
 `Post install instructions > Tests` section of `notes.txt`, noting any
 known/accepted failures (as the PALM notes do).
 
 ## Step 9 — Finalize & promote
+
+> Promotion mechanics: `references/testing-and-promotion.md`. How to write the
+> notes (transcript, not clean recipe): `references/rcs-conventions.md`.
 
 - Complete every `notes.txt` section (Prerequisites, Building, Post-install
   Tests, Package configuration, Modulefile customization). Keep it honest:
@@ -252,8 +354,10 @@ known/accepted failures (as the PALM notes do).
 
 ## Notes
 
-- Use absolute `/share/pkg.8/...` paths in `notes.txt` so the record is
-  copy-paste reproducible.
+- In `notes.txt`, keep the **four path variables at the top absolute**
+  (`INSTALL_DIR="/share/pkg.8/<pkg>/<ver>/install"`) so the file is copy-paste
+  reproducible, then **use the variables in the recipe body** rather than
+  repeating full paths. Details: `references/rcs-conventions.md`.
 - If the package needs a user-side setup step (PALM's `install_<pkg>.sh`), ship
   it under `install/scripts/`, version-stamp it, and document it in both the
   modulefile `help` and `notes.txt`.

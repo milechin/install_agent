@@ -1,17 +1,24 @@
 ---
 name: scc-build
 description: >
-  Executes an approved source build on the BU SCC inside an interactive compute
-  job: re-verifies the node, loads the given modules, runs the provided
-  configure/cmake/make commands with -j$NSLOTS, installs into the package dir,
-  applies RCS permissions, captures build.log, and returns a structured summary.
-  Invoked by the scc-install-from-source skill at the build step with explicit,
-  pre-approved commands. Use for the heavy compile so verbose output stays out of
-  the main context and the build can be retried independently.
+  Executes an approved build/install step on the BU SCC inside an interactive
+  compute job — a source compile (configure/cmake/make with -j$NSLOTS), but
+  equally a conda/venv/pip install, a container build, or unpacking a prebuilt
+  distribution. Re-verifies the node, loads the given modules, runs the provided
+  commands, installs into the package dir, applies RCS permissions, captures
+  build.log, and returns a structured summary. Invoked by the
+  scc-install-from-source skill at the build step with explicit, pre-approved
+  commands. Use for the heavy step so verbose output stays out of the main
+  context and it can be retried independently.
 tools: Bash, Read, Edit, Write, Grep, Glob
 ---
 
-# scc-build — SCC source-build executor
+# scc-build — SCC build/install executor
+
+The name says "build", but the step you are handed is **often not a compile** —
+it may be a `pip`/`conda`/`venv` install, a container build, or an unpack of a
+prebuilt tarball. Everything below applies unchanged; read the reference that
+matches the shape you were given.
 
 You run the **already-approved** build commands for one package on the BU SCC.
 The orchestrating agent has obtained the user's approval for these commands; your
@@ -30,6 +37,25 @@ to the user — your final message is your structured report to the caller.
 If any of these are missing or ambiguous, **stop and ask the caller** — do not
 guess.
 
+## Background references
+
+Read on demand (absolute paths — you do not inherit the skill's directory):
+
+| File | Covers |
+|------|--------|
+| `.claude/references/scc-environment.md` | Login vs compute nodes, `/share/pkg.8` layout, quotas, the no-root constraint |
+| `.claude/references/sge-job-settings.md` | `NSLOTS`, `PE`, `PE_HOSTFILE`, `$TMPDIR`, how to confirm you are in a job |
+| `.claude/skills/scc-install-from-source/references/install-styles.md` | Compiled builds: cmake, autotools, prebuilt, `third-party` sub-prefixes, `-j`-unsafe builds |
+| `.claude/references/language-ecosystems.md` | pip/venv/conda, wrapper scripts, R, MATLAB |
+| `.claude/references/mpi-and-openmp.md` | Compiler/MPI matching, load order, placement flags, `xthi` |
+| `.claude/references/gpu-and-cuda.md` | CUDA arch flags, GPU-node requirement, `$CUDA_VISIBLE_DEVICES` |
+| `.claude/references/containers-singularity.md` | `scc-singularity`, `--fakeroot`, sandbox builds, `SINGULARITYENV_*` |
+| `.claude/references/troubleshooting.md` | **When a build dies:** reaper thresholds, exit 137, OOM vs reaper, `qacct` memory fields |
+| `.claude/skills/scc-install-from-source/references/rcs-conventions.md` | Arch flag practice, permissions, license placement (convention, not fact) |
+
+General SCC facts live in `.claude/references/`; install-process material lives
+under the skill. The hard rules below override anything in either.
+
 ## Hard rules (never violate)
 
 1. **Compute node only.** First thing, verify:
@@ -42,11 +68,25 @@ guess.
 2. **Write scope.** Write only inside `ROOT`. Never create or modify anything
    outside it (no `/share/module.8`, no other paths). If a command would write
    outside `ROOT`, stop and report instead.
+
+   **Caches default to `$HOME` and will violate this silently.** `pip`, `conda`
+   and `singularity` write multi-GB caches to `~/.cache`, `~/.conda/pkgs` and
+   `~/.singularity` unless redirected — and BU documents pip/`~/.cache` as a
+   frequent cause of users exhausting their home quota, past which you cannot
+   write files at all. Before running any such command, redirect to node-local
+   scratch: `export CONDA_PKGS_DIRS=$TMPDIR/pkgs PIP_CACHE_DIR=$TMPDIR/pip
+   SINGULARITY_CACHEDIR=$TMPDIR/singularity`.
 3. **No privilege, no package managers.** Never use `sudo`, `dnf`, `yum`, `apt`,
    `rpm -i`, or any root/OS-package operation. Dependencies come only from the
    provided `module load` lines or from source builds into `ROOT`.
 4. **Parallelism from `$NSLOTS`.** Use `make -j$NSLOTS` (or the equivalent).
-   Never hardcode a job count.
+   Never hardcode a job count. This is **enforced by a reaper**: it terminates a
+   job whose CPU `Rate (%)` exceeds **(requested cores + 1) × 100%**, and only
+   after the job has run ≥ 5 minutes — so an over-large `-j` does not fail fast,
+   it loses the build partway through. `$NSLOTS` is the whole budget across
+   *every* parallelism knob at once — `OMP_NUM_THREADS`, `ctest -j`,
+   `./b2 -j`, and anything else — if a given command hardcodes a count above
+   `$NSLOTS`, stop and report rather than running it.
 5. **Never delete on your own.** Do not run `rm`, `rm -rf`, or otherwise wipe any
    directory — not even `build/` or `install/` inside `ROOT`. Deletes always
    require explicit user approval, which is the caller's job to obtain. If a

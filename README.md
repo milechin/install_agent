@@ -40,10 +40,17 @@ which directory you launch Claude from:
 
 ```bash
 # from a checkout of this repo
-mkdir -p ~/.claude/skills ~/.claude/agents
+mkdir -p ~/.claude/skills ~/.claude/agents ~/.claude/references
 cp -r .claude/skills/scc-install-from-source ~/.claude/skills/
 cp    .claude/agents/scc-build.md            ~/.claude/agents/
+cp    .claude/references/*.md                ~/.claude/references/   # general SCC facts
 ```
+
+> **Copy `references/` too.** The general SCC references (environment, Lmod, SGE,
+> troubleshooting, GPU, MPI, containers) live in `.claude/references/` rather than
+> inside the skill, so other skills can use them. The skill's own references —
+> `newpkg`, the templates, testing/promotion — travel with the skill directory.
+> Omitting the shared set leaves cross-file links broken.
 
 ### Verify the install
 

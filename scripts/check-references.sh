@@ -1,0 +1,384 @@
+#!/bin/bash -l
+#
+# check-references.sh — validate the claims in the SCC reference files
+#
+#   .claude/references/                                    general SCC facts (8)
+#   .claude/skills/scc-install-from-source/references/      the install process (6)
+#
+# STRICTLY READ-ONLY. This script never creates, modifies or deletes anything, never
+# submits a job, and never provokes a system daemon. See "SAFETY" below.
+#
+#   ./scripts/check-references.sh              # tiers A + B
+#   ./scripts/check-references.sh --corpus     # also the /share/pkg.8 corpus greps (WARN only)
+#   ./scripts/check-references.sh --self-test  # prove the assertions can actually fail
+#   ./scripts/check-references.sh --verbose    # print each condition
+#
+# SAFETY — deliberately NOT done, and why:
+#   qsub/qrsh                  consumes allocation, occupies slots, charged to a project
+#   triggering any reaper      emails the user AND systems staff; looks like abuse
+#   triggering the OOM killer  it picks a victim on a SHARED node — can kill another user's job
+#   newpkg                     creates directories under /share/pkg.8
+#   create_test_dir.sh         creates a test/ directory
+#   find_qsub.py               writes a CSV
+#   nf_pkgtest / PkgAutoTest   submits jobs
+#   singularity build/pull     multi-GB disk + network; needs scc-i01/i02
+#   pip install / conda create network + disk
+#   qstat -u '*', qhost -F     cluster-wide qmaster queries
+#
+set -uo pipefail
+
+CORPUS=0; VERBOSE=0; SELFTEST=0
+for a in "$@"; do
+  case "$a" in
+    --corpus)    CORPUS=1 ;;
+    --verbose|-v) VERBOSE=1 ;;
+    --self-test) SELFTEST=1 ;;
+    --help|-h)   sed -n '2,30p' "$0"; exit 0 ;;
+    *) echo "unknown option: $a (try --help)"; exit 2 ;;
+  esac
+done
+
+if [ -t 1 ]; then R=$'\e[31m'; G=$'\e[32m'; Y=$'\e[33m'; B=$'\e[2m'; N=$'\e[0m'
+else R=; G=; Y=; B=; N=; fi
+
+nfail=0; nwarn=0; npass=0; nskip=0
+
+# assert_fail <label> <reference-file> <condition>   — structural invariant; breakage = FAIL
+assert_fail() {
+  local label=$1 ref=$2 cond=$3
+  [ "$VERBOSE" = 1 ] && echo "${B}    \$ $cond${N}"
+  if eval "$cond" >/dev/null 2>&1; then
+    printf '  %sok  %s %-58s %s(%s)%s\n' "$G" "$N" "$label" "$B" "$ref" "$N"; npass=$((npass+1))
+  else
+    printf '  %sFAIL%s %-58s %s(%s)%s\n' "$R" "$N" "$label" "$B" "$ref" "$N"; nfail=$((nfail+1))
+  fi
+}
+
+# assert_warn <label> <reference-file> <condition>   — quantity that may legitimately drift
+assert_warn() {
+  local label=$1 ref=$2 cond=$3
+  [ "$VERBOSE" = 1 ] && echo "${B}    \$ $cond${N}"
+  if eval "$cond" >/dev/null 2>&1; then
+    printf '  %sok  %s %-58s %s(%s)%s\n' "$G" "$N" "$label" "$B" "$ref" "$N"; npass=$((npass+1))
+  else
+    printf '  %sWARN%s %-58s %s(%s)%s\n' "$Y" "$N" "$label" "$B" "$ref" "$N"; nwarn=$((nwarn+1))
+  fi
+}
+
+skip() { printf '  %sskip%s %-58s %s(%s)%s\n' "$B" "$N" "$1" "$B" "$2" "$N"; nskip=$((nskip+1)); }
+head2() { echo; echo "== $1 =="; }
+
+# ---------------------------------------------------------------- self-test
+if [ "$SELFTEST" = 1 ]; then
+  echo "Self-test — proves the helpers actually distinguish true from false."
+  echo "No file is read, copied, corrupted or written."
+  head2 "expect: ok, FAIL, ok, WARN"
+  assert_fail "a true condition should pass"  "self-test" '[ 1 -eq 1 ]'
+  assert_fail "a false condition should FAIL" "self-test" '[ 1 -eq 2 ]'
+  assert_warn "a true condition should pass"  "self-test" 'echo abc | grep -q abc'
+  assert_warn "a false condition should WARN" "self-test" 'echo abc | grep -q zzz'
+  echo
+  if [ "$nfail" = 1 ] && [ "$nwarn" = 1 ] && [ "$npass" = 2 ]; then
+    echo "${G}self-test passed${N}: 1 FAIL + 1 WARN + 2 ok, exactly as expected."
+    echo "A green run of the real suite therefore means 'checked and passed',"
+    echo "not 'silently always passes'."
+    exit 0
+  fi
+  echo "${R}self-test BROKEN${N}: got fail=$nfail warn=$nwarn pass=$npass, expected 1/1/2."
+  exit 1
+fi
+
+# ---------------------------------------------------------------- preflight
+module load newpkg >/dev/null 2>&1
+SP="${LMOD_PKG:-}/libexec/SitePackage.lua"
+NP="${SCC_NEWPKG_DIR:-}/newpkg"
+TPL="${SCC_NEWPKG_DIR:-}/templates"
+GPUREAP=/usr/local/etc/low_gpu_util_reaper.pl
+SCCSING=/usr/local/bin/scc-singularity
+
+echo "check-references.sh — read-only validation of the SCC reference files"
+echo "host=$(hostname -s)  NSLOTS=${NSLOTS:-UNSET}"
+
+# Locate the two reference sets relative to this script, so the check works from anywhere.
+REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
+GENREF="$REPO/.claude/references"
+INSREF="$REPO/.claude/skills/scc-install-from-source/references"
+
+head2 "Layout — general facts vs install process"
+assert_fail "general references live in .claude/references/" "layout" "[ -d '$GENREF' ]"
+assert_fail "install references live under the skill" "layout" "[ -d '$INSREF' ]"
+for f in scc-environment lmod sge-job-settings troubleshooting gpu-and-cuda mpi-and-openmp containers-singularity language-ecosystems; do
+  assert_fail "general: $f.md" "layout" "[ -f '$GENREF/$f.md' ]"
+  assert_fail "  ...carries a 'When installing software' section" "$f.md" \
+    "grep -q '^## When installing software' '$GENREF/$f.md'"
+done
+for f in newpkg notes-and-modulefile-template install-styles testing-and-promotion finding-prior-installs rcs-conventions; do
+  assert_fail "install: $f.md" "layout" "[ -f '$INSREF/$f.md' ]"
+done
+assert_fail "no general reference left inside the skill" "layout" \
+  "! ls '$INSREF'/{scc-environment,lmod,sge-job-settings,troubleshooting,gpu-and-cuda,mpi-and-openmp,containers-singularity,language-ecosystems}.md 2>/dev/null | grep -q ."
+assert_fail "every cross-file markdown link resolves" "layout" \
+  "for d in '$GENREF' '$INSREF'; do for f in \$d/*.md; do for t in \$(grep -ohE '\\]\\(([./a-z-]+)\\.md\\)' \"\$f\" | sed 's/](\\(.*\\))/\\1/'); do [ -f \"\$d/\$t\" ] || exit 1; done; done; done"
+
+SKILLMD="$INSREF/../SKILL.md"
+AGENTMD="$REPO/.claude/agents/scc-build.md"
+assert_fail "every reference path cited in SKILL.md exists" "SKILL.md" \
+  "for p in \$(grep -ohE '(\\.claude/references|references)/[a-z-]+\\.md' '$SKILLMD' | sort -u); do case \$p in .claude/*) f=\"$REPO/\$p\";; *) f=\"$INSREF/../\$p\";; esac; [ -f \"\$f\" ] || exit 1; done"
+assert_fail "every reference path cited in scc-build.md exists" "scc-build.md" \
+  "for p in \$(grep -ohE '\\.claude/[a-z/-]*references/[a-z-]+\\.md' '$AGENTMD' | sort -u); do [ -f \"$REPO/\$p\" ] || exit 1; done"
+assert_fail "SKILL.md routes both reference sets" "SKILL.md" \
+  "grep -q '\\.claude/references/' '$SKILLMD' && grep -q 'references/finding-prior-installs.md' '$SKILLMD'"
+assert_fail "SKILL.md does not contradict the notes.txt path convention" "SKILL.md" \
+  "! grep -q 'Use absolute .*paths in .notes.txt' '$SKILLMD'"
+assert_fail "scc-build.md states the CPU reaper threshold, not a paraphrase" "scc-build.md" \
+  "grep -q 'requested cores + 1' '$AGENTMD' && grep -q '5 minutes' '$AGENTMD'"
+assert_fail "scc-build.md requires cache redirection to \$TMPDIR" "scc-build.md" \
+  "grep -q 'CONDA_PKGS_DIRS' '$AGENTMD' && grep -q 'PIP_CACHE_DIR' '$AGENTMD'"
+
+# ---------------------------------------------------------------- Tier A: file reads
+head2 "Tier A — site Lmod customizations (lmod.md)"
+if [ -r "$SP" ]; then
+  for fn in detect_simd get_java_opt detect_comp_cap is_ondemand; do
+    assert_fail "site function registered: $fn" "lmod.md" \
+      "grep -q 'sandbox_registration{ *$fn' '$SP'"
+  done
+  assert_fail "module loads are syslogged (LMODCOUNTER)" "lmod.md" "grep -q LMODCOUNTER '$SP'"
+  assert_fail "detect_comp_cap falls back to 3.5 on K40m" "gpu-and-cuda.md" "grep -q '\"3.5\"' '$SP'"
+  assert_warn "exactly 4 site functions registered" "lmod.md" \
+    "[ \$(grep -c sandbox_registration '$SP') -eq 4 ]"
+else
+  skip "SitePackage.lua unreadable at \$LMOD_PKG" "lmod.md"
+fi
+
+head2 "Tier A — newpkg behaviour (newpkg.md)"
+if [ -r "$NP" ]; then
+  assert_fail "reads /usr/local/etc/distro for the OS tag" "newpkg.md" \
+    "grep -q '/usr/local/etc/distro' '$NP'"
+  assert_fail "alma8 maps to /share/pkg.8, falls back to pkg.7" "scc-environment.md" \
+    "grep -qE 'alma8.*sharepkg=./share/pkg.8' '$NP'"
+  assert_fail "warns when \$PWD is not the package root" "newpkg.md" \
+    "grep -q 'We are not in' '$NP'"
+  assert_fail "package dir created mode 775" "newpkg.md" "grep -q 'mkdir -m 775' '$NP'"
+  assert_fail "apps group gets setgid on the package dir" "newpkg.md" \
+    "grep -q 'chmod g+s' '$NP'"
+  assert_fail "creates DIST/build/install/src/test" "newpkg.md" \
+    "grep -q 'package_version)/DIST' '$NP' || grep -q 'mkdir .*DIST' '$NP'"
+  assert_fail "PACKAGE_NAME uppercased, hyphens -> underscores" "lmod.md" \
+    "grep -q \"PACKAGE_NAME=.*\\^\\^.*s/-/_/g\" '$NP'"
+  assert_fail "keyword rewriting strips then re-prepends the OS tag" "newpkg.md" \
+    "grep -q 'keyword_os' '$NP'"
+  assert_fail "generates modulefile.lua (not .tcl)" "newpkg.md" \
+    "grep -q 'modulefile.lua' '$NP'"
+  assert_warn "12 selectable categories" "newpkg.md" \
+    "[ \$(grep 'category_array=' '$NP' | grep -o '\"[a-z-]*\"' | wc -l) -eq 12 ]"
+else
+  skip "newpkg script unreadable (module load newpkg failed?)" "newpkg.md"
+fi
+
+head2 "Tier A — newpkg templates (notes-and-modulefile-template.md)"
+if [ -d "$TPL" ]; then
+  assert_fail "template_test.qsub takes the log path as \$1" "testing-and-promotion.md" \
+    "grep -q 'LOG_FILE=\\\$1' '$TPL/template_test.qsub'"
+  assert_fail "template_test.qsub prints the literal Passed" "testing-and-promotion.md" \
+    "grep -q 'echo \"Passed\"' '$TPL/template_test.qsub'"
+  assert_fail "template_test.qsub uses a login shell" "testing-and-promotion.md" \
+    "head -1 '$TPL/template_test.qsub' | grep -q 'bash -l'"
+  assert_fail "notes template carries the Singularity boilerplate" "notes-and-modulefile-template.md" \
+    "grep -q 'If this is Singularity' '$TPL/template_notes.txt'"
+  assert_fail "notes template declares the four path variables" "notes-and-modulefile-template.md" \
+    "grep -q MODULE_DIR '$TPL/template_notes.txt' && grep -q INSTALL_DIR '$TPL/template_notes.txt' && grep -q SRC_DIR '$TPL/template_notes.txt' && grep -q BUILD_DIR '$TPL/template_notes.txt'"
+  assert_fail "notes template has INSTALLER/INSTALLED header fields" "notes-and-modulefile-template.md" \
+    "grep -q '^INSTALLER:' '$TPL/template_notes.txt' && grep -q '^INSTALLED:' '$TPL/template_notes.txt'"
+  assert_fail "modulefile template leaves the description placeholder" "notes-and-modulefile-template.md" \
+    "grep -q 'Place Long Description' '$TPL/template_modulefile.lua'"
+  assert_fail "prereq guard branches on OnDemand hosts" "notes-and-modulefile-template.md" \
+    "grep -q 'scc-ondemand' '$TPL/template_prereqblock.txt'"
+  assert_warn "8 distinct SCC_<PKG>_* suffixes documented" "lmod.md" \
+    "[ \$(grep -o 'SCC_[\$]{PACKAGE_NAME}_[A-Z]*' '$TPL/template_modulefile.lua' | sort -u | wc -l) -eq 8 ]"
+  assert_warn "exactly 4 templates shipped" "newpkg.md" "[ \$(ls '$TPL' | wc -l) -eq 4 ]"
+else
+  skip "newpkg templates dir not found" "notes-and-modulefile-template.md"
+fi
+
+head2 "Tier A — GPU idle reaper (troubleshooting.md)"
+if [ -r "$GPUREAP" ]; then
+  assert_fail "idle threshold default is 2 hours" "troubleshooting.md" \
+    "grep -qE 'my \\\$period *= *2' '$GPUREAP'"
+  assert_fail "period is overridable with -p" "troubleshooting.md" "grep -q \"getopts('kvp\" '$GPUREAP'"
+else
+  skip "low_gpu_util_reaper.pl unreadable" "troubleshooting.md"
+fi
+
+head2 "Tier A — scc-singularity wrapper (containers-singularity.md)"
+if [ -r "$SCCSING" ]; then
+  assert_fail "binds /share" "containers-singularity.md" "grep -q '\"/share\"' '$SCCSING'"
+  assert_fail "binds the SGE spool" "containers-singularity.md" "grep -q '/var/spool/sge' '$SCCSING'"
+  assert_fail "/usr/local bind is conditional on --nolocal" "containers-singularity.md" \
+    "grep -q 'nolocal' '$SCCSING' && grep -q '/usr/local' '$SCCSING'"
+  for v in CUDA_VISIBLE_DEVICES DISPLAY NSLOTS TMPDIR USER VGL_DISPLAY; do
+    assert_fail "forwards \$$v into the container" "containers-singularity.md" \
+      "grep -q '$v' '$SCCSING'"
+  done
+  assert_fail "adds --nv when an nvidia device is present" "gpu-and-cuda.md" \
+    "grep -q 'dev/nvidia' '$SCCSING'"
+  assert_fail "myshell maps to the SGE login shell" "containers-singularity.md" \
+    "grep -q 'etc/sge/shell' '$SCCSING'"
+else
+  skip "scc-singularity unreadable" "containers-singularity.md"
+fi
+
+# ---------------------------------------------------------------- Tier B: config queries
+head2 "Tier B — SGE complexes and queues (sge-job-settings.md)"
+if command -v qconf >/dev/null 2>&1; then
+  assert_fail "gpu_c is the shortcut for gpu_compute_capability" "gpu-and-cuda.md" \
+    "qconf -sc | grep -qE '^gpu_compute_capability .* gpu_c '"
+  for c in avx buyin cpu_arch mem_per_core gpus gpu_type gpu_memory h_rt; do
+    assert_fail "complex '$c' is defined and requestable" "sge-job-settings.md" \
+      "qconf -sc | grep -E \"^$c \" | grep -q YES"
+  done
+  assert_fail "omp parallel environments exist" "mpi-and-openmp.md" "qconf -spl | grep -q '^omp'"
+  assert_fail "mpi parallel environments exist" "mpi-and-openmp.md" "qconf -spl | grep -q '^mpi'"
+  assert_fail "resource quota sets are configured" "gpu-and-cuda.md" "qconf -srqs | grep -q limit"
+  # replaced the hedge "-pub queues are typically capped at 12h" with a measurement
+  assert_warn "nearly all -pub queues cap h_rt at 12:00:00 (was 98/100)" "sge-job-settings.md" \
+    "n=0; t=0; for q in \$(qconf -sql | grep -- '-pub\$'); do c=\$(qconf -sq \"\$q\" 2>/dev/null | awk '/^h_rt/{print \$2}'); [ -z \"\$c\" ] && continue; t=\$((t+1)); [ \"\$c\" = '12:00:00' ] && n=\$((n+1)); done; [ \$t -gt 0 ] && [ \$(( n * 100 / t )) -ge 90 ]"
+else
+  skip "qconf not available" "sge-job-settings.md"
+fi
+
+head2 "Tier B — Lmod configuration (lmod.md)"
+assert_fail "rcstools resolves from /share/module.9" "lmod.md" \
+  "echo \"\$MODULEPATH\" | tr : '\n' | grep -q '^/share/module.9/rcstools\$'"
+assert_fail "module.8/test is NOT on the default MODULEPATH" "lmod.md" \
+  "! echo \"\$MODULEPATH\" | tr : '\n' | grep -q '^/share/module.8/test\$'"
+assert_fail "module.8/hadoop is NOT on the default MODULEPATH" "lmod.md" \
+  "! echo \"\$MODULEPATH\" | tr : '\n' | grep -q '^/share/module.8/hadoop\$'"
+assert_fail "the staging tree directory exists" "testing-and-promotion.md" "[ -d /share/module.8/test ]"
+assert_warn "module.8 has 14 category directories" "lmod.md" \
+  "[ \$(ls /share/module.8 | wc -l) -eq 14 ]"
+
+head2 "Tier B — filesystem and OS (scc-environment.md)"
+assert_fail "distro reports alma8" "scc-environment.md" "[ \"\$(/usr/local/etc/distro)\" = alma8 ]"
+assert_fail "the OS is AlmaLinux 8" "scc-environment.md" "grep -q 'VERSION_ID=\"8' /etc/os-release"
+assert_fail "/share/pkg.8 exists" "scc-environment.md" "[ -d /share/pkg.8 ]"
+assert_fail "/share/pkg.9 does NOT exist" "scc-environment.md" "[ ! -e /share/pkg.9 ]"
+assert_fail "prior-generation /share/pkg.7 still present" "scc-environment.md" "[ -d /share/pkg.7 ]"
+assert_fail "the Python version resolver lives under pkg.7" "language-ecosystems.md" \
+  "[ -r /share/pkg.7/scc_module_package/python/sitecustomize.py ]"
+assert_fail "palm/25.10 worked example intact" "scc-environment.md" \
+  "[ -f /share/pkg.8/palm/25.10/notes.txt ] && [ -f /share/pkg.8/palm/25.10/modulefile.lua ]"
+assert_fail "package dirs contain DIST/src/build/install/test" "scc-environment.md" \
+  "for d in DIST src build install test; do [ -d /share/pkg.8/palm/25.10/\$d ] || exit 1; done"
+
+head2 "Tier B — documentation sources (troubleshooting.md)"
+assert_fail "man accounting documents maxvmem" "troubleshooting.md" "man accounting 2>/dev/null | grep -q maxvmem"
+assert_fail "man qacct does NOT document maxvmem" "troubleshooting.md" "! man qacct 2>/dev/null | grep -q maxvmem"
+assert_fail "man qsub documents -pe" "sge-job-settings.md" "man qsub 2>/dev/null | grep -q ' -pe '"
+assert_fail "module --help lists subcommands" "lmod.md" "module --help 2>&1 | grep -q avail"
+
+head2 "Tier B — module prerequisite behaviour"
+assert_fail "pkgautotest needs nextflow loaded first" "testing-and-promotion.md" \
+  "bash -lc 'module purge >/dev/null 2>&1; module load pkgautotest >/dev/null 2>&1; [ -z \"\${SCC_PKGAUTOTEST_DIR:-}\" ]'"
+assert_fail "pkgautotest resolves once nextflow is loaded" "testing-and-promotion.md" \
+  "bash -lc 'module purge >/dev/null 2>&1; module load nextflow >/dev/null 2>&1; module load pkgautotest >/dev/null 2>&1; [ -n \"\${SCC_PKGAUTOTEST_DIR:-}\" ]'"
+assert_fail "man mpirun needs the openmpi module loaded" "mpi-and-openmp.md" \
+  "bash -lc 'module purge >/dev/null 2>&1; ! man -w mpirun >/dev/null 2>&1; module load openmpi >/dev/null 2>&1; man -w mpirun >/dev/null 2>&1'"
+
+head2 "Tier B — scc-singularity generated command (containers-singularity.md)"
+if command -v scc-singularity >/dev/null 2>&1; then
+  PREVIEW=$(scc-singularity --scc-preview exec /nonexistent.sif true 2>&1 || true)
+  NOLOCAL=$(scc-singularity --nolocal --scc-preview exec /nonexistent.sif true 2>&1 || true)
+  assert_fail "--scc-preview does not execute" "containers-singularity.md" \
+    "grep -q 'not executed' <<< \"\$PREVIEW\""
+  assert_fail "generated command binds /share" "containers-singularity.md" \
+    "grep -q -- '-B /share' <<< \"\$PREVIEW\""
+  assert_fail "generated command adds -e by default" "containers-singularity.md" \
+    "grep -q -- ' -e ' <<< \"\$PREVIEW\""
+  assert_fail "--nolocal drops the /usr/local bind" "containers-singularity.md" \
+    "! grep -q -- '-B /usr/local' <<< \"\$NOLOCAL\""
+  assert_fail "default run keeps the /usr/local bind" "containers-singularity.md" \
+    "grep -q -- '-B /usr/local' <<< \"\$PREVIEW\""
+else
+  skip "scc-singularity not on PATH" "containers-singularity.md"
+fi
+
+head2 "Tier B — h_rt: submission default vs queue cap (sge-job-settings.md)"
+if command -v qconf >/dev/null 2>&1; then
+  echo "  ${B}note${N} 12h is the *submission* default; queues cap h_rt independently:"
+  for q in $(qconf -sql 2>/dev/null | head -6); do
+    cap=$(qconf -sq "$q" 2>/dev/null | awk '/^h_rt/{print $2}')
+    [ -n "$cap" ] && printf '        %-16s h_rt cap %s\n' "$q" "$cap"
+  done
+fi
+
+# ---------------------------------------------------------------- Tier C: corpus (opt-in)
+head2 "Tier C — corpus frequency bands (install-styles.md)"
+if [ "$CORPUS" = 1 ]; then
+  cd /share/pkg.8 || exit 1
+  tot=$(ls */*/notes.txt 2>/dev/null | wc -l)
+  band() { # band <label> <matches> <low> <high>   -> WARN if outside 1-in-[low..high]
+    local l=$1 m=$2 lo=$3 hi=$4 r=0
+    [ "$m" -gt 0 ] && r=$(( tot / m ))
+    assert_warn "$l: ~1 in $r (expected 1 in $lo..$hi)" "install-styles.md" \
+      "[ $r -ge $lo ] && [ $r -le $hi ]"
+  }
+  echo "  ${B}corpus size: $tot notes.txt${N}"
+  band "cmake"       "$(grep -lIi  'cmake'                */*/notes.txt 2>/dev/null | wc -l)" 3  8
+  band "autotools"   "$(grep -lIiE 'configure --prefix'   */*/notes.txt 2>/dev/null | wc -l)" 5 10
+  band "pip"         "$(grep -lIi  'pip install'          */*/notes.txt 2>/dev/null | wc -l)" 7 14
+  band "singularity" "$(grep -lIiE 'singularity (build|pull|exec|run|shell)|scc-singularity' */*/notes.txt 2>/dev/null | wc -l)" 8 18
+  band "venv"        "$(grep -lIiE 'python3? -m venv|virtualenv ' */*/notes.txt 2>/dev/null | wc -l)" 14 30
+  band "cuda"        "$(grep -lIiE 'module load cuda|--nv ' */*/notes.txt 2>/dev/null | wc -l)" 20 45
+  band "conda"       "$(grep -lIi  'conda create'         */*/notes.txt 2>/dev/null | wc -l)" 30 80
+  assert_fail "the Singularity boilerplate inflates a naive grep" "notes-and-modulefile-template.md" \
+    "[ \$(grep -lIi singularity */*/notes.txt | wc -l) -gt \$(( \$(grep -lIiE 'singularity (build|pull|exec|run|shell)|scc-singularity' */*/notes.txt | wc -l) * 3 )) ]"
+
+  # Quantities that replaced a vague hedge — if these drift, the wording needs a refresh.
+  mtot=$(ls */*/modulefile.lua 2>/dev/null | wc -l)
+  assert_warn "SCC_*_LICENSE: most setters repoint it (was 331/534)" "lmod.md" \
+    "[ \$(grep -hI 'setenv(\"SCC_.*_LICENSE\"' */*/modulefile.lua | grep -vc '\"license\"') -gt \$(( \$(grep -lI 'setenv(\"SCC_.*_LICENSE\"' */*/modulefile.lua | wc -l) / 2 )) ]"
+  assert_warn "install/license almost never exists (was 5/$mtot)" "notes-and-modulefile-template.md" \
+    "[ \$(ls -d */*/install/license 2>/dev/null | wc -l) -lt 30 ]"
+  assert_warn "SCC_<PKG>_DIR split is near 50/50 (was 298/$mtot)" "testing-and-promotion.md" \
+    "[ \$(grep -hI 'base = pathJoin(base,\"install\")' */*/modulefile.lua | wc -l) -gt \$(( mtot * 35 / 100 )) ] && [ \$(grep -hI 'base = pathJoin(base,\"install\")' */*/modulefile.lua | wc -l) -lt \$(( mtot * 70 / 100 )) ]"
+  assert_warn "SCC_OPENMPI_* used by a minority of MPI builds (was 14/37)" "mpi-and-openmp.md" \
+    "[ \$(grep -lI 'SCC_OPENMPI_' */*/notes.txt | wc -l) -lt \$(grep -lI 'module load openmpi' */*/notes.txt | wc -l) ]"
+  # the boilerplate is NOT in every notes.txt — installers delete it (was 342/546)
+  assert_warn "Singularity boilerplate present in most, not all, notes (was 342)" "notes-and-modulefile-template.md" \
+    "b=\$(grep -lI 'If this is Singularity container install see' */*/notes.txt | wc -l); [ \$b -gt \$(( tot / 2 )) ] && [ \$b -lt \$tot ]"
+  assert_warn "naive singularity grep overstates by 5-12x (was ~8x)" "containers-singularity.md" \
+    "n=\$(grep -lIi singularity */*/notes.txt | wc -l); r=\$(grep -lIiE 'singularity (build|pull|exec|run|shell)|scc-singularity' */*/notes.txt | wc -l); [ \$(( n / r )) -ge 5 ] && [ \$(( n / r )) -le 12 ]"
+  cd - >/dev/null || true
+else
+  skip "corpus greps not requested (use --corpus)" "install-styles.md"
+fi
+
+# ---------------------------------------------------------------- unverifiable
+head2 "DOC-SOURCED — true but NOT machine-verifiable here"
+cat <<'EOF'
+  These claims rest on BU documentation and the RCS wiki only. /usr/local/etc/pr1.x is an
+  ELF binary, so its thresholds cannot be read; and verifying any of them empirically would
+  mean provoking a system daemon. They are listed so the suite's blind spots are visible.
+
+    - login-node reaper: >15 min CPU AND >25% of process lifetime   (troubleshooting.md)
+    - CPU-limit reaper:  Rate(%) > (cores+1)*100, after >=5 min     (troubleshooting.md)
+    - OOM killer behaviour on a shared node                         (troubleshooting.md)
+    - h_rt submission default of 12 hours                           (sge-job-settings.md)
+    - GPU exclusive-process mode / COMPUTE_MODE=Default             (gpu-and-cuda.md)
+    - "no suitable queues" as the *effect* of the -pub cap          (troubleshooting.md)
+      (the cap itself IS verified above: 98 of 100 -pub queues at 12:00:00)
+    - everything in rcs-conventions.md (practice, not fact)
+EOF
+
+# ---------------------------------------------------------------- summary
+echo
+echo "------------------------------------------------------------------"
+printf 'ok %s   WARN %s   FAIL %s   skip %s\n' "$npass" "$nwarn" "$nfail" "$nskip"
+if [ "$nfail" -gt 0 ]; then
+  echo "${R}FAIL${N}: a structural claim no longer holds — fix the reference, or the check."
+  echo "Triage each one as doc-bug vs test-bug before trusting the result."
+  exit 1
+fi
+[ "$nwarn" -gt 0 ] && echo "${Y}WARN${N}: a quantity drifted. Legitimate change, but the wording may want a refresh."
+echo "${G}All structural checks passed.${N}"
+exit 0

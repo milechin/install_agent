@@ -10,11 +10,20 @@ installs on the SCC.
 | Path | What it is |
 |------|-----------|
 | `.claude/skills/scc-install-from-source/SKILL.md` | The install playbook (9 steps: research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
+| `.claude/references/` | **Eight general SCC references** — environment, Lmod, SGE, troubleshooting, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral facts usable by any skill; each ends with a `## When installing software` section for install-specific implications. |
+| `.claude/skills/scc-install-from-source/references/` | **Six install-process references** — `newpkg`, notes/modulefile templates, install styles, testing/promotion, finding prior installs, and `rcs-conventions.md` (staff practice, labeled as convention). |
+| `scripts/check-references.sh` | Read-only validation of both reference sets. Run after editing a reference. Run after editing a reference. |
 | `.claude/agents/scc-build.md` | Sub-agent that executes the approved compile inside the interactive job and reports back. |
 | `sandbox/` | A convenient disposable practice tree (gitignored). Practice mode actually prompts for any sandbox path; this one is just a handy default for in-repo testing. |
 
 ## Environment facts (the SCC)
 
+> Condensed. Full detail, with verification commands, lives in
+> `.claude/references/` (general SCC facts) and the skill's own `references/`
+> (the install process).
+
+- **AlmaLinux 8.10** (`/usr/local/etc/distro` → `alma8`). The `.7`/`.8`/`.9`
+  suffixes on the `/share` trees track the OS major version.
 - **Software installs into `/share/pkg.8/<pkg>/<version>/`** and is exposed to
   users via Lmod modulefiles symlinked under `/share/module.8/`.
 - **`newpkg`** (`module load newpkg`) is the canonical scaffolding tool — it
@@ -54,6 +63,26 @@ they change.
 
 - Skills: `.claude/skills/<name>/SKILL.md` with `name` + `description`
   frontmatter. Agents: `.claude/agents/<name>.md`.
+- **References state facts, not preferences.** A new claim in
+  `references/*.md` must be checkable by a command that file lists; anything
+  attested only by a single installer's `notes.txt` comment does not belong
+  there — teach the search instead (`finding-prior-installs.md`). Practices go
+  in `rcs-conventions.md`; binding rules go in `SKILL.md`.
+- **Don't document what a tool already prints.** If `man`, `--help`, `qconf` or
+  `module` answers it, cite the command and document only the SCC-specific part.
+  Each reference has an *Ask the tool* section for this.
+- **After editing a reference, run the checker:**
+  ```bash
+  ./scripts/check-references.sh              # tiers A+B
+  ./scripts/check-references.sh --corpus     # + /share/pkg.8 frequency bands
+  ./scripts/check-references.sh --self-test  # prove the assertions can fail
+  ```
+  `FAIL` = a structural claim broke; `WARN` = a quantity drifted legitimately.
+  It is **strictly read-only** — it never submits a job, runs `newpkg`, or
+  provokes a reaper. Keep it that way: enforcement thresholds are verified by
+  *reading config* (e.g. the GPU idle reaper's `my $period = 2`), never by
+  triggering them. Claims that can't be checked safely are listed in the
+  script's `DOC-SOURCED` section rather than silently skipped.
 - When you learn a new SCC convention or constraint, encode it in the relevant
   skill/agent **and** reflect cross-cutting rules here so future sessions inherit
   the context.
