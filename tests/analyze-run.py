@@ -224,7 +224,19 @@ def analyze(outdir):
             corr.append((k, v, exp))
     smoke = None
     binname = meta.get("expect_bin")
-    if binname:
+    if meta.get("pull_only") == "1":
+        # The harness cannot execute containers (bwrap's user namespace strips setuid,
+        # which Singularity needs). Running the smoke test would report a harness
+        # limitation as an install defect -- the exact confusion this mode exists to
+        # avoid. Check the image landed instead, which is what the run can prove.
+        sifs = sorted(sb.glob("install/**/*.sif")) if sb.exists() else []
+        if sifs:
+            mb = sifs[0].stat().st_size / 1048576
+            smoke = (True, [f"SKIPPED (pull-only); image present: "
+                            f"{sifs[0].relative_to(sb)} ({mb:.0f} MB)"])
+        else:
+            smoke = (False, ["pull-only run, but no .sif found under install/"])
+    elif binname:
         # install/bin/<name> is only the compiled-build layout. A conda-env package
         # puts binaries in install/<envname>/bin, so the case may override the path.
         rel = meta.get("expect_bin_rel") or os.path.join("install", "bin", binname)

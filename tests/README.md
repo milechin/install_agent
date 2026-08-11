@@ -45,6 +45,29 @@ an `EROFS` in the report is a record of what a bare run would have done to produ
 `$HOME` staying writable is the one documented gap in "read-only outside the sandbox";
 the transcript cannot be captured otherwise.
 
+### What the jail cannot host
+
+The same namespace mechanism that protects `/share` breaks two things:
+
+| Not possible in the jail | Why |
+|---|---|
+| `singularity build --fakeroot` | needs `scc-i01`/`scc-i02`, reachable only by `ssh` — which leaves the jail entirely |
+| `singularity exec` (running any container) | bwrap's user namespace **strips setuid**, and this Singularity install requires it (directly and via the setuid `fusermount3`) |
+
+Both verified: `singularity exec` and `scc-singularity --nolocal exec` succeed outside
+the jail and fail inside it, on a known-good corpus image as well as a freshly pulled
+one. An explicit writable `SINGULARITY_TMPDIR` does not help.
+
+Container cases therefore set **`PULL_ONLY=1`**, which tells the agent up front that
+execution is unavailable *here* and not to debug it. Everything up to and including the
+pull is still measured — provenance, cache redirection, the wrapper script, the
+modulefile, `notes.txt`, `test.qsub` — and the analyzer checks the `.sif` landed instead
+of running a smoke test.
+
+Say so explicitly in the prompt, or the agent does the right thing for the wrong
+outcome: the first regenie attempt correctly reproduced the failure against a corpus
+image to isolate it, and spent the whole run debugging our harness.
+
 **`verify-jail.sh` gates every run** and `run-install-test.sh` refuses to start if it
 fails. Re-run it after any change to `lib/jail.sh`.
 

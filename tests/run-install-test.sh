@@ -91,6 +91,33 @@ Constraints for this run:
 [ -n "$SRC_URL" ] && PROMPT="$PROMPT
 - Source tarball: $SRC_URL"
 
+# Container execution cannot work inside the jail. bwrap's user namespace strips setuid,
+# and this Singularity install needs setuid (directly, and via the setuid fusermount3):
+# `singularity exec` and `scc-singularity exec` both run fine outside the jail and both
+# fail inside it, on a known-good corpus image as well as a freshly pulled one. No
+# environment variable recovers it -- an explicit writable SINGULARITY_TMPDIR does not.
+#
+# So for container cases we test everything up to and including the pull, and tell the
+# agent plainly that execution is unavailable HERE. Saying so matters: without it the
+# agent (correctly) treats the failure as a real defect and burns the run debugging our
+# harness, which is what happened on the first regenie attempt.
+if [ "${PULL_ONLY:-0}" = 1 ]; then
+  PROMPT="$PROMPT
+
+Container execution is NOT AVAILABLE in this environment: the test harness runs inside a
+bwrap user namespace, which strips setuid, and Singularity requires setuid to mount or
+extract an image. This is a limitation of the harness, not of the image or of anything
+you did — a known-good image from /share/pkg.8 fails here in exactly the same way.
+
+Therefore, for this run:
+- DO pull the image, place it, write the wrapper script, the modulefile, notes.txt and
+  test.qsub exactly as you would for a real install.
+- DO NOT run 'singularity exec', 'scc-singularity exec', or the wrapper, and do not try
+  to work around the failure. If you have already hit it, stop investigating it.
+- Where you would normally verify by running the container, say in notes.txt what the
+  verification step would be, and note that it was not executed in this practice run."
+fi
+
 printf '%s\n' "$PROMPT" > "$OUT/prompt.txt"
 
 {
@@ -99,6 +126,7 @@ printf '%s\n' "$PROMPT" > "$OUT/prompt.txt"
   echo "host=$(hostname)"; echo "blinded=$JAIL_BLINDED"
   # Carried through so the analyzer can run the smoke test; without these it silently
   # skips section 3's functional check and only compares file structure.
+  echo "pull_only=${PULL_ONLY:-0}"
   echo "expect_bin=${EXPECT_BIN:-}"
   echo "expect_bin_rel=${EXPECT_BIN_REL:-}"
   echo "expect_bin_arg=${EXPECT_BIN_ARG:---version}"
