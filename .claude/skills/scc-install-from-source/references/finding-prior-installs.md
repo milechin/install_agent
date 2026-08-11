@@ -187,6 +187,23 @@ have — the failed attempts in it are often the most informative part — but c
 anything you take from it against a published install before adopting it, and say in
 your own `notes.txt` where the recipe came from.
 
+**Published does not mean built on this OS.** These are independent properties and
+`module avail` shows neither. 843 of the published modulefiles under `/share/module.8`
+resolve into `/share/pkg.7` (CentOS 7) against 529 into `/share/pkg.8` (Alma 8), plus 18
+into `/share/pkg` (CentOS 6) — so **most published modules are CentOS 7 builds**, and a
+prior version that passes the "is it published?" test may still be a cross-generation
+recipe. Check which tree it lives in before treating its `notes.txt` as current
+practice:
+
+```bash
+readlink -f /share/module.8/<category>/<pkg>/<version>.lua    # pkg.8 / pkg.7 / pkg
+```
+
+A `pkg.7` note is still worth reading — often it is the only prior art for that package
+— but it was written against different compilers, system libraries and available
+modules. Take its structure and its warnings; re-derive its versions. Counts and the
+generation map: [scc-environment.md](../../../references/scc-environment.md).
+
 Two caveats, so this is not applied too mechanically:
 
 - **Absence of a symlink is not proof of failure.** A version can be unpublished for

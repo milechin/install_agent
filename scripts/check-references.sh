@@ -90,6 +90,11 @@ fi
 
 # ---------------------------------------------------------------- preflight
 module load newpkg >/dev/null 2>&1
+# nextflow first: pkgautotest's prereq guard evaluates before nextflow takes effect,
+# so `module load nextflow pkgautotest` on one line fails. Documented in
+# testing-and-promotion.md -- and this preflight is a live demonstration of it.
+module load nextflow >/dev/null 2>&1
+module load pkgautotest >/dev/null 2>&1
 SP="${LMOD_PKG:-}/libexec/SitePackage.lua"
 NP="${SCC_NEWPKG_DIR:-}/newpkg"
 TPL="${SCC_NEWPKG_DIR:-}/templates"
@@ -144,8 +149,36 @@ assert_fail "SKILL.md rule 5 forbids leaving the node without approval" "SKILL.m
   "grep -q 'Never leave this node without approval' '$SKILLMD' && grep -q 'All five rules apply' '$SKILLMD'"
 assert_fail "scc-build.md forbids ssh and knows the build-node exception" "scc-build.md" \
   "grep -q 'Never change host' '$AGENTMD' && grep -q 'scc-i01' '$AGENTMD'"
+assert_fail "containers ref documents the image cache redirect" "containers-singularity.md" \
+  "grep -q 'SINGULARITY_CACHEDIR' '$REPO/.claude/references/containers-singularity.md'"
 assert_fail "containers ref gives the hostname precondition check" "containers-singularity.md" \
   "grep -q 'Check the host before proposing a build' '$REPO/.claude/references/containers-singularity.md'"
+assert_fail "scc-environment.md documents the CentOS 7 build majority" "scc-environment.md" \
+  "grep -q 'Most published modules are CentOS 7 builds' '$GENREF/scc-environment.md'"
+assert_fail "the three package roots are pkg, pkg.7, pkg.8" "scc-environment.md" \
+  "[ -d /share/pkg ] && [ -d /share/pkg.7 ] && [ -d /share/pkg.8 ]"
+assert_warn "published modules still mostly CentOS 7 builds" "scc-environment.md" \
+  "p7=0; p8=0; for f in /share/module.8/*/*/*.lua; do t=\$(readlink -f \"\$f\" 2>/dev/null); case \"\$t\" in /share/pkg.7/*) p7=\$((p7+1));; /share/pkg.8/*) p8=\$((p8+1));; esac; done; [ \"\$p7\" -gt \"\$p8\" ]"
+assert_fail "SKILL.md routes step 8 to the shipped test examples" "SKILL.md" \
+  "grep -q 'Do not invent assertions' '$SKILLMD' && grep -q 'shell_error.sh' '$SKILLMD'"
+assert_fail "all 8 doc/ helpers are indexed with what they assert" "testing-and-promotion.md" \
+  "for h in compare_dirs compare_files do_files_exist file_type min_file_size open_virtual_gui shell_error string_in_file; do grep -q \"\$h.sh\" '$INSREF/testing-and-promotion.md' || exit 1; done"
+assert_fail "every indexed helper actually ships with newpkg" "testing-and-promotion.md" \
+  "for h in compare_dirs compare_files do_files_exist file_type min_file_size open_virtual_gui shell_error string_in_file; do [ -f \"\${SCC_NEWPKG_DIR}/doc/\$h.sh\" ] || exit 1; done"
+assert_fail "readme_test.txt described as a template you write, not guidance" "testing-and-promotion.md" \
+  "grep -q 'not.* general guidance' '$INSREF/testing-and-promotion.md'"
+assert_fail "testing ref explains the PkgAutoTest pass condition" "testing-and-promotion.md" \
+  "grep -q 'Why test.qsub exists' '$INSREF/testing-and-promotion.md' && grep -q 'log_error_count' '$INSREF/testing-and-promotion.md'"
+assert_fail "the cited PkgAutoTest README path resolves" "testing-and-promotion.md" \
+  "[ -n \"\${SCC_PKGAUTOTEST_DIR:-}\" ] && [ -f \"\$SCC_PKGAUTOTEST_DIR/README.md\" ]"
+assert_fail "no stale bash_tests.txt citation in further reading" "testing-and-promotion.md" \
+  "! grep -q 'bash_tests.txt. example patterns' '$INSREF/testing-and-promotion.md'"
+assert_fail "lmod.md explains why Java modules need get_java_opt" "lmod.md" \
+  "grep -q 'why Java modules need it' '$GENREF/lmod.md' && grep -q 'ActiveProcessorCount' '$GENREF/lmod.md'"
+assert_fail "get_java_opt still sets java.io.tmpdir from TMPDIR" "lmod.md" \
+  "grep -q 'java.io.tmpdir' \"\$LMOD_PKG/libexec/SitePackage.lua\""
+assert_fail "JDK_TOOLS_OPTIONS is still a single-modulefile anomaly" "lmod.md" \
+  "[ \"\$(grep -l 'JDK_TOOLS_OPTIONS' /share/pkg.8/*/*/modulefile.lua 2>/dev/null | wc -l)\" -le 2 ]"
 assert_fail "SKILL.md requires an AI-ASSIST provenance line in notes.txt" "SKILL.md" \
   "grep -q 'AI-ASSIST:' '$SKILLMD' && grep -q 'INSTALLER:. stays the human' '$SKILLMD'"
 assert_fail "the AI-ASSIST field is documented as non-newpkg" "notes-and-modulefile-template.md" \

@@ -61,6 +61,35 @@ module load newpkg
 create_test_dir.sh
 ```
 
+### Why test.qsub exists, and what reads it
+
+`test.qsub` is not a personal smoke test — it is the input contract for **PkgAutoTest**,
+a Nextflow pipeline RCS runs across the whole module tree to catch packages that have
+silently stopped working. You do not need to run the pipeline to install a package, but
+what it does explains every rule below. From its README
+(`$SCC_PKGAUTOTEST_DIR/README.md`):
+
+- It discovers `test.qsub` files across `/share/module.8`, submits each as an SGE job,
+  and writes a `report_*.csv` row per module.
+- **A test passes only if both hold:** the exit code from `test.qsub` is `0`, **and**
+  only the word `Passed` appears in stdout. It literally counts occurrences —
+  `tests_passed` is the number of times `Passed` appears, `tests_failed` the number of
+  times `Error` does.
+- **A stray line on stdout is therefore a failure**, even a helpful one. This is why
+  rule 3 sends everything except `Passed`/`Error` to stderr or the log.
+- `log_error_count` counts `error` in the log file but is **explicitly not used** for
+  the pass/fail decision — so a program that prints the word "error" while succeeding
+  will not be failed for it.
+- Nextflow **copies each module's whole `test/` directory** into a per-job working
+  directory before running, which is why rule 5 matters at scale: files written into
+  `test/` get copied for every run, and the README notes working directories already
+  consume "several dozen GB".
+- It appends a few lines to its copy of `test.qsub`; they do not change how the job
+  executes.
+
+So the audience for this file is a machine that reads two things — the exit code and
+the exact words on stdout. Write it accordingly.
+
 ### The five rules test.qsub must satisfy
 
 From the RCS `Writing-Software-Tests` procedure — the harness depends on all five:
@@ -85,15 +114,32 @@ Example assertions and per-type guidance ship with `newpkg`, symlinked into ever
 
 ```bash
 module load newpkg
-less $SCC_NEWPKG_DIR/doc/readme_test.txt     # general test guidance
-less $SCC_NEWPKG_DIR/doc/readme.bin          # executables
-less $SCC_NEWPKG_DIR/doc/readme.lib          # libraries — build a program against it
-less $SCC_NEWPKG_DIR/doc/readme.gui          # GUI software
+ls    $SCC_NEWPKG_DIR/doc/                   # what actually ships
+less  $SCC_NEWPKG_DIR/doc/readme.bin         # per-type guidance: executables
+less  $SCC_NEWPKG_DIR/doc/readme.lib         # libraries — build a program against it
+less  $SCC_NEWPKG_DIR/doc/readme.gui         # GUI software
 ```
 
-Plus reusable assertion helpers: `compare_dirs.sh`, `compare_files.sh`,
-`do_files_exist.sh`, `file_type.sh`, `min_file_size.sh`, `open_virtual_gui.sh`,
-`shell_error.sh`, `string_in_file.sh`.
+**Start from these rather than inventing assertions.** Each `.sh` is a short,
+copy-adaptable snippet, not a library to call — open the one that matches what the
+package produces and paste its body into `test.qsub`:
+
+| Helper | Asserts |
+|---|---|
+| `shell_error.sh` | the executable runs without error — proves it is on `PATH` and its shared libraries resolve. The default choice for a binary |
+| `do_files_exist.sh` | an expected output file or directory was created |
+| `min_file_size.sh` | an output is at least N bytes — catches a program that opens a 0-byte file then dies |
+| `compare_files.sh` | an output matches a reference file byte-for-byte (`cmp`) |
+| `compare_dirs.sh` | two directories hold the same filenames and structure |
+| `string_in_file.sh` | a keyword appears in an output file (`-w` for whole word) |
+| `file_type.sh` | an output has the expected type/extension |
+| `open_virtual_gui.sh` | starts an X virtual framebuffer on a random `DISPLAY` for headless GUI rendering |
+
+⚠️ `readme_test.txt` is **not** general guidance despite the name — it is a template
+for a file *you write into the package's `test/` directory*, recording how the test was
+built, who supplied the sample data, and any pre-test setup (such as downloading a test
+dataset) needed before `test.qsub` will run. Filling it in is what lets the next
+installer rebuild the test for a new version.
 
 ⚠️ The RCS wiki points at `$SCC_NEWPKG_DIR/doc/bash_tests.txt`; **that file does not exist**
 in the installed newpkg (the wiki also spells it `readme_tests.txt` where the shipped name is
@@ -295,8 +341,9 @@ ls -l /share/module.8/gis/palm/                # promotion symlinks
 
 | Source | Covers |
 |---|---|
+| `$SCC_PKGAUTOTEST_DIR/README.md` | **Why `test.qsub` exists and how it is judged** — the four pipeline steps, the `report_*.csv` columns, and the exact pass condition. Installed locally; read this rather than the repo |
 | <https://github.com/bu-rcs/PkgAutoTest> | Upstream repo for the test harness (public) |
-| `$SCC_NEWPKG_DIR/doc/` | `bash_tests.txt` example patterns and `readme.bin`/`.lib`/`.gui` per-type guidance |
+| `$SCC_NEWPKG_DIR/doc/` | The eight `*.sh` assertion snippets and `readme.bin`/`.lib`/`.gui` per-type guidance. (The wiki's `bash_tests.txt` is **not** among them — see the warning above) |
 | `bu-rcs/software_installation` wiki → `Writing-Software-Tests`, `Module-Testing---Alma8` | **The authoritative `test.qsub` rules.** ⚠️ private wiki; see the `gh` recipe in [finding-prior-installs.md](finding-prior-installs.md) |
 | <https://www.bu.edu/tech/support/research/system-usage/running-jobs/submitting-jobs/> | `qsub` directives available to `test.qsub` |
 | <https://www.bu.edu/tech/support/research/system-usage/running-jobs/tracking-jobs/> | Tracking test jobs: `qstat`, `qacct` |

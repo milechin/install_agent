@@ -135,6 +135,26 @@ mkdir -p $SING_DIR
 | License file | `$MODULE_DIR/install/` |
 | Wrapper script | `$MODULE_DIR/install/bin/` |
 
+### The image cache fills `$HOME` by default
+
+`singularity pull` and `build` cache images and OCI blobs under **`~/.singularity/cache`**
+unless redirected — the variable is `SINGULARITY_CACHEDIR`, which the tool itself
+documents (`singularity cache list --help`). Container images run to hundreds of MB or
+several GB each, and BU's storage documentation names a full home quota as a condition
+under which you cannot write files at all, including being unable to log in.
+
+Redirect it to node-local scratch **before** pulling or building:
+
+```bash
+export SINGULARITY_CACHEDIR=$TMPDIR/singularity
+singularity cache list                 # what is cached now, and how much space
+singularity cache clean                # or clear it afterwards
+```
+
+Nextflow-driven installs use a separate variable for the same purpose,
+`NXF_SINGULARITY_CACHEDIR` (`metontiime/2.1.0/notes.txt` sets it). Setting one does
+not set the other.
+
 ### Cleanup
 
 RCS's procedure marks this the **most important** post-install step, because the staging

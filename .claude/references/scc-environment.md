@@ -31,13 +31,53 @@ one task. RCS install practice is in
 Current nodes report `alma8`, so `/share/pkg.8` and `/share/module.8` are the live
 trees. This mapping is read directly from `newpkg`'s `check_sharepkg()`.
 
-`/share/pkg.9` **does not exist**. `/share/module.9` does, and one directory inside it
-is on the live `MODULEPATH` (see [lmod.md](lmod.md)) — so the presence of a `.9` tree
-does not by itself mean a package root exists for it.
+Note the naming: the CentOS 6 root is **`/share/pkg`, unsuffixed** — the suffix
+convention starts at `.7`. `/share/pkg.9` **does not exist**; `/share/module.9` does,
+and one directory inside it is on the live `MODULEPATH` (see [lmod.md](lmod.md)) — so
+the presence of a `.9` tree does not by itself mean a package root exists for it.
 
-**Cross-generation dependencies occur and are not errors.** `palm/25.10`, an Alma-8
-package, prepends `/share/pkg.7/fftw/3.3.8/install/lib` to `LD_LIBRARY_PATH`
-(`modulefile.lua:128`).
+```bash
+ls -d /share/pkg /share/pkg.7 /share/pkg.8       # the three package roots
+```
+
+### Most published modules are CentOS 7 builds
+
+Older-generation packages were **not** retired at the Alma 8 migration. Many still work
+under Alma 8, are still published, and are still loaded by users every day. The
+proportion is larger than it looks:
+
+| Published modulefile under `/share/module.8` resolves to | Count | Built under |
+|---|---|---|
+| `/share/pkg.7` | **843** | CentOS 7 |
+| `/share/pkg.8` | 529 | Alma 8 |
+| `/share/pkg` | 18 | CentOS 6 |
+
+Corroborated by the OS keyword the modulefiles themselves declare: 874 `centos7`,
+549 `alma8`, 2 `centos6` (measured 2026-08).
+
+So **a published module is more likely to be a CentOS 7 build than an Alma 8 one**,
+and `module avail` mixes the generations without distinguishing them. `deeptools/3.5.1`
+is a live example — published under `/share/module.8/bioinformatics`, resolving to
+`/share/pkg.7/deeptools/3.5.1/install`, loading normally.
+
+What this means in practice:
+
+- **Being published says the module works. It does not say it was built on this OS.**
+  The two are independent, and only the first is what `module avail` reports.
+- **To tell which generation a module belongs to**, resolve the symlink or read its
+  declared keyword — do not infer it from the module name or the category:
+  ```bash
+  readlink -f /share/module.8/<category>/<pkg>/<version>.lua   # which pkg tree
+  module show <pkg>/<version> | grep -i keywords                # centos7 / alma8
+  ```
+- **A CentOS 7 build can still be a fine dependency**, and cross-generation
+  dependencies are normal — `palm/25.10`, an Alma 8 package, prepends
+  `/share/pkg.7/fftw/3.3.8/install/lib` to `LD_LIBRARY_PATH` (`modulefile.lua:128`).
+  Nothing forbids depending on one; just know that you are.
+- **Its `notes.txt` describes a build on a different operating system.** Compiler
+  versions, system library versions and available modules were all different. Read it
+  for technique and structure, not as a recipe to re-run — see
+  [finding-prior-installs.md](../skills/scc-install-from-source/references/finding-prior-installs.md).
 
 ## Filesystem map
 

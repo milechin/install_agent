@@ -386,9 +386,29 @@ moments ago may otherwise be invisible.
 Run the package's smoke test / suite. Also fill in `test/test.qsub` (it ships as a
 `xyz/0.0.0` stub): it must take a log path as `$1`, send all software output there
 with `&>>`, print **only** `Passed`/`Error` on stdout, and write nothing into the
-test directory — see `references/testing-and-promotion.md`. Record expected vs actual in the
-`Post install instructions > Tests` section of `notes.txt`, noting any
-known/accepted failures (as the PALM notes do).
+test directory — see `references/testing-and-promotion.md`.
+
+**Do not invent assertions — start from the shipped examples.** Every package's
+`test/doc` is a symlink to newpkg's own doc directory, which carries per-type
+guidance (`readme.bin` / `readme.lib` / `readme.gui`) and eight copy-adaptable
+assertion snippets:
+
+```bash
+ls $SCC_NEWPKG_DIR/doc/        # or, equivalently, ls $ROOT/test/doc/
+```
+
+`shell_error.sh` is the usual starting point for an executable — it proves the
+binary is on `PATH` and its shared libraries resolve. Pick by what the package
+produces: `do_files_exist.sh`, `min_file_size.sh`, `compare_files.sh`,
+`compare_dirs.sh`, `string_in_file.sh`, `file_type.sh`, `open_virtual_gui.sh`
+(headless GUI). What each one asserts: `references/testing-and-promotion.md`.
+
+Also write `test/readme_test.txt` — how the test was constructed, who supplied any
+sample data, and any pre-test setup (e.g. fetching a dataset). That is what lets the
+next installer rebuild this test for the next version.
+
+Record expected vs actual in the `Post install instructions > Tests` section of
+`notes.txt`, noting any known/accepted failures (as the PALM notes do).
 
 ## Step 9 — Finalize & promote
 

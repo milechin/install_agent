@@ -201,8 +201,54 @@ Two notes:
 - Adding a *new* site function requires the systems team to edit `SitePackage.lua`;
   modulefiles cannot define functions or load Lua libraries themselves.
 
-`get_java_opt()` shells out via `subprocess()`/`capture()`, so it runs `nproc` and reads
-`/proc/meminfo` at module-load time on the node doing the loading.
+### `get_java_opt()` — why Java modules need it
+
+A JVM sizes its heap and thread pools from **what it can see, which is the whole node**,
+not the job's allocation. On a shared compute node a 4-core job would otherwise get a
+JVM defaulting to a heap and GC thread count scaled to a 28-core, 256 GB machine — which
+exceeds the job's memory (OOM kill) and its core budget (the CPU-limit reaper terminates
+a job whose `Rate(%)` exceeds `(cores+1)×100` after ≥5 min; see
+[troubleshooting.md](troubleshooting.md)). `get_java_opt()` is the fix: it converts the
+job's share into explicit JVM flags.
+
+From the function's source in `SitePackage.lua`, it returns a string containing:
+
+| Flag | Value |
+|---|---|
+| `-Xmx` | `floor(node_mem_GB / node_cores × NSLOTS)` — the job's proportional share |
+| `-XX:ActiveProcessorCount` | `NSLOTS` |
+| `-XX:ParallelGCThreads` | `NSLOTS - 1` (only when `NSLOTS > 2`) |
+| `...ForkJoinPool.common.parallelism` | `NSLOTS - 1`, or `NSLOTS` when `NSLOTS <= 2` |
+| `-Djava.io.tmpdir` | `$TMPDIR`, falling back to `/scratch` — **Java otherwise defaults to `/tmp`** |
+
+`NSLOTS` falls back to `1` when unset, so a login-node load yields a single-core,
+one-core-share JVM rather than an unbounded one. It shells out via `subprocess()` —
+running `nproc --all` and reading `/proc/meminfo` **at module-load time, on the node
+doing the loading** — so the value is correct for that node and that job, and is not
+baked in at install time.
+
+#### Which variable to set
+
+Verified on this cluster by feeding each variable a bogus flag and checking whether the
+JVM reacted (`env VAR=-XX:BogusFlagXYZ java -version`):
+
+| Variable | Java 8 | Java 21 | In the corpus |
+|---|---|---|---|
+| `_JAVA_OPTIONS` | honored | honored | 10 modulefiles |
+| `JAVA_TOOL_OPTIONS` | honored | honored | 0 |
+| `JDK_JAVA_OPTIONS` | **ignored** | honored | 3 modulefiles |
+| `JDK_TOOLS_OPTIONS` | **ignored** | **ignored** | 1 modulefile |
+
+```lua
+setenv("_JAVA_OPTIONS",     get_java_opt())    -- works on every version
+setenv("JDK_JAVA_OPTIONS",  get_java_opt())    -- Java >= 9 only
+```
+
+⚠️ **`JDK_TOOLS_OPTIONS` is not a JVM variable** — no Java version tested reacts to it.
+`seadas/8.4.1/modulefile.lua:60` sets it (`setenv("JDK_TOOLS_OPTIONS", get_java_opt())`),
+which appears to be a typo for `JDK_JAVA_OPTIONS`; as written the options are computed
+and then discarded, so that module gets no resource capping. It is the only occurrence
+in the corpus. Copy the pattern from a modulefile using `_JAVA_OPTIONS`, not from this one.
 
 ## Module loads are logged
 
