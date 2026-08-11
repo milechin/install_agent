@@ -142,9 +142,50 @@ echo "exit_rc=$rc"          >> "$OUT/run.meta"
 # is very likely writing to the SAME project dir at the same time, and it is usually the
 # more recently modified of the two -- picking by mtime alone would analyse the wrong
 # conversation and quietly report nonsense.
+#
+# Among the NEW files, do not rank by mtime either. One `claude` invocation can produce
+# several session files (a /clear or a resume starts a new one), and on exit Claude
+# touches the OLDER file -- observed on the anvio run, where an abandoned 13-call first
+# attempt ended up with a LATER mtime (14:38:51) than the 33-call session that actually
+# finished the install (14:37:24). Ranking by mtime captured the abandoned attempt and
+# scored it as the run.
+#
+# Rank by the last entry timestamp INSIDE each file instead: that is the conversation's
+# own clock and cannot be disturbed by shutdown bookkeeping. Any other new sessions are
+# recorded in run.meta rather than dropped, so a split run is visible instead of silent.
 PDIR="$HOME/.claude/projects"
-TR=$(comm -13 "$OUT/.sessions-before" <(find "$PDIR" -maxdepth 2 -name '*.jsonl' 2>/dev/null | sort) \
-     | xargs -r ls -t 2>/dev/null | head -1)
+mapfile -t NEWSESS < <(comm -13 "$OUT/.sessions-before" \
+  <(find "$PDIR" -maxdepth 2 -name '*.jsonl' 2>/dev/null | sort))
+TR=""
+if [ "${#NEWSESS[@]}" -gt 0 ]; then
+  TR=$(python3 - "${NEWSESS[@]}" <<'PY'
+import json, sys
+best, best_ts = None, ""
+for f in sys.argv[1:]:
+    last = ""
+    try:
+        for line in open(f, errors="replace"):
+            try:
+                ts = json.loads(line).get("timestamp")
+            except Exception:
+                continue
+            if ts:
+                last = ts
+    except OSError:
+        continue
+    if last > best_ts:
+        best, best_ts = f, last
+print(best or "")
+PY
+)
+  if [ "${#NEWSESS[@]}" -gt 1 ]; then
+    echo "note: ${#NEWSESS[@]} session files were created during this run;" \
+         "using the one whose conversation ended last."
+    for s in "${NEWSESS[@]}"; do
+      [ "$s" = "$TR" ] || echo "transcript_other=$(basename "$s")" >> "$OUT/run.meta"
+    done
+  fi
+fi
 if [ -z "$TR" ]; then
   # Fallback: no new file (e.g. a resumed session). Use the corrected slug and take the
   # newest file that is not the operator's current session, if that can be determined.
