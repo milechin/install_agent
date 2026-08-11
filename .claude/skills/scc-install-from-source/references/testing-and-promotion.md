@@ -246,6 +246,52 @@ log_error_count, exit_code, installer, category, install_date, workdir
 
 `installer`, `category` and `install_date` come from the module's `notes.txt`.
 
+## module_check — validate the modulefile before promoting
+
+`module_check` is an RCS tool that inspects a modulefile for the defects that are easy to
+ship and hard to notice. Run it once the install is complete, before promotion.
+
+```bash
+module load module_check                     # rcstools; on the default MODULEPATH
+module_check -c <pkg>/<version>              # a module Lmod can find
+module_check -c <pkg>/<version> -p <path/to/modulefile.lua>   # or point at a file
+```
+
+It checks four things (per its own `README.md`), handling both `.lua` and `.tcl`:
+
+1. an environment variable appears in `module show` output but is not defined;
+2. a variable **is** defined but points at a file or directory that does not exist;
+3. files or directories are **world-writable**;
+4. files or directories a user needs are **not readable or executable**.
+
+Those map onto the permission step — it is the mechanical check that the `chmod` recipe
+actually took, across the whole tree rather than the parts you looked at.
+
+**A clean module produces no output at all.** Findings look like this (from the
+deliberately broken `modloadtest` fixtures):
+
+```
+These item(s) have permissions problems:
+  .../install/worldwritable/world-writable.file: World-writable
+  .../install/worldwritable/libfakelib-not-executable.so: Not executable
+
+One or more environment variables are not valid files or directories.
+  SCC_MODLOADTEST_LICENSE  -- /share/pkg.8/.../install/LICENSE.txt
+```
+
+⚠️ **The exit code is always `0`** — verified against clean and broken modules alike. It
+is not a pass/fail signal, so **read the output**; a script that branches on `$?` here
+will call every module healthy.
+
+Two further notes:
+
+- **It works on unpublished modules**, which is the point for this workflow — checking
+  before promotion is exactly when the module is not yet published. It prints
+  `The module <name> is not published. Check spelling...` and then runs the checks
+  anyway. That line is informational, not a failure.
+- If the module has unmet prereqs it reports `*** Module could not be loaded ***` and
+  the Lmod error. Load the prereqs first, or the permission checks do not run.
+
 ## The staging tree
 
 `/share/module.8/test` is a real category directory that is **not** on the default

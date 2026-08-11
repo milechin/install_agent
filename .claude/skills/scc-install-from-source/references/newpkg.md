@@ -102,6 +102,35 @@ chgrp apps "<pkg>"; chmod g+s "<pkg>"   # -> rwxrwsr-x, so other apps members ca
 mkdir <pkg>/<version>{,/DIST,/build,/install,/src,/test}
 ```
 
+### What each directory is for
+
+The five directories are a contract, not scratch space. Keeping them separate is what
+makes an install auditable a year later — what was downloaded, what it was built from,
+what the build produced, and what users actually get:
+
+| Directory | Holds | Never |
+|---|---|---|
+| `DIST/` | the **pristine downloaded archive**, exactly as fetched | edited or deleted — it is the evidence of what was installed |
+| `src/` | the **unpacked source tree** | build output, if it can be avoided |
+| `build/` | **build artifacts and build logs** — the out-of-tree build directory | anything users need at runtime |
+| `install/` | the **finished application only** — what `$SCC_<PKG>_DIR` exposes | object files, build logs, or intermediate output |
+| `test/` | `test.qsub`, the `doc` symlink, and test inputs | output written at test time (see [testing-and-promotion.md](testing-and-promotion.md) rule 5) |
+
+`template_notes.txt` names the first four as variables — `MODULE_DIR`, `INSTALL_DIR`,
+`SRC_DIR`, `BUILD_DIR` — so the separation is built into the recipe you are expected to
+write.
+
+**`build/` is empty in most packages (108 of 560 are non-empty), and that is not a
+violation.** A prebuilt tarball, a container, and a conda environment have no build step
+at all — nothing legitimately goes there. The rule is about where build products go
+*when there are any*.
+
+⚠️ **Some packages must be built inside `src/`** because their build system bakes
+absolute paths, or refuses an out-of-tree build. That is an accepted exception, not a
+failure — in the corpus, `src/` holds 30 log files against `build/`'s 41, so it is
+common. When you take that route, **say so in `notes.txt`** with the reason, so the
+next installer does not "fix" it back.
+
 Then:
 
 | Function | Output | From template |

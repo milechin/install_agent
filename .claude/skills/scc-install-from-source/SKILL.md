@@ -68,9 +68,34 @@ common each one actually is.
    is to stop and tell the user what needs to run elsewhere, and let them start a
    session there.
 
-All five rules apply to every step below — the per-step plan must flag any
+6. **Every external download needs its source approved, not just the command.**
+   Before fetching anything from the network — a source tarball, a `git clone`, a
+   `docker://` image, a conda channel, a `pip` package — state **the exact URL or
+   image reference and where you got it from**, and wait for approval of *that*,
+   not merely of a `wget` line.
+
+   You are placing code from the internet into a directory that becomes a module
+   loaded by the whole university. A plausible-looking URL is the cheapest attack
+   surface here, and a typosquatted domain, an abandoned mirror, or a package with
+   a one-character-off name all look completely ordinary inside a build recipe.
+
+   Say which of these the URL is, in these words:
+   - **upstream official** — the project's own site, release page or VCS tags
+   - **prior art** — taken from an earlier version's `notes.txt` (say which file)
+   - **registry** — a container/language registry, naming the exact namespace
+   - **search result / inferred** — you constructed or found it. **Say so
+     explicitly.** This is the case that most needs a human eye, and the one
+     easiest to present as though it were official.
+
+   Never quietly substitute a mirror, a rewritten URL, or a "newer" release than
+   the one requested. If the obvious URL 404s, report that and propose
+   alternatives with their provenance — do not go looking for any host that
+   still serves the file.
+
+All six rules apply to every step below — the per-step plan must flag any
 out-of-scope path it touches, contain no privileged commands, surface any
-delete as its own approval-gated step, and never silently change host.
+delete as its own approval-gated step, never silently change host, and name the
+provenance of anything downloaded.
 
 ## Practice / sandbox mode
 
@@ -291,13 +316,37 @@ Details and the measurement: `.claude/references/lmod.md`.
 > Unpacking into `install/` is the single most common shape in the corpus, so do
 > not assume `src/`.
 
+**Confirm provenance first (operating rule 6).** Propose the download as its own
+approval, stating the exact URL and where it came from — `upstream official`,
+`prior art` (name the `notes.txt`), `registry` (name the namespace), or
+`search result / inferred`. Then:
+
+- **Prefer HTTPS from the project's own host.** Plain `http://` gives no assurance
+  the bytes are what upstream published; 42 installs in the corpus still use it, so
+  seeing it in prior art is not endorsement. If only `http://` exists, say so and
+  let the user decide.
+- **Verify a checksum or signature when upstream publishes one**, and record it in
+  `notes.txt`. The nuance that makes this worth doing: a checksum fetched from the
+  **same host and path** as the tarball proves only that the download was not
+  corrupted in transit — if that host is what you are worried about, it signs its
+  own work. Value comes from a hash published somewhere separate: the release page,
+  the VCS tag, a distro package, or a prior RCS `notes.txt`.
+- Only 8 of ~381 downloading installs in the corpus record a checksum, so this is a
+  rule here, not a description of existing practice.
+- **Cross-check the version against the request.** If the file you found is not the
+  version asked for, stop — do not install a neighbour because it downloaded cleanly.
+
 Download the pristine tarball into `DIST/`, then unpack into `src/` (or into
 `install/` if upstream's own installer manages its tree, as PALM does):
 ```bash
 ROOT=/share/pkg.8/<pkg>/<version>
 wget -O $ROOT/DIST/<file> <url>
+sha256sum $ROOT/DIST/<file>          # compare against upstream's published value
 tar -xf $ROOT/DIST/<file> -C $ROOT/src --strip-components=1
 ```
+
+Keep `DIST/` pristine — it is the evidence of what was actually installed, which is
+why operating rule 4 forbids deleting it.
 
 ## Step 5 — Build  →  delegate to the `scc-build` sub-agent
 
@@ -318,10 +367,26 @@ tar -xf $ROOT/DIST/<file> -C $ROOT/src --strip-components=1
 > `references/rcs-conventions.md`. If the build dies unexpectedly:
 > `.claude/references/troubleshooting.md`.
 
+**Build out-of-tree in `build/`; `install/` receives only the finished
+application.** The directories are a contract — `DIST/` the pristine archive,
+`src/` the unpacked source, `build/` build artifacts **and the build log**,
+`install/` what users get. Build output or a `build.log` sitting in `install/`
+means the separation was lost. Roles table: `references/newpkg.md`.
+
+```bash
+ROOT=/share/pkg.8/<pkg>/<version>
+cmake -S $ROOT/src -B $ROOT/build -DCMAKE_INSTALL_PREFIX=$ROOT/install
+```
+
+⚠️ **Accepted exception:** some build systems bake absolute paths or refuse an
+out-of-tree build, and must be built inside `src/`. That is fine — take it, and
+**record the reason in `notes.txt`** so the next installer does not undo it.
+
 Propose the build commands first. On approval, hand `scc-build` everything it
-needs to run non-interactively: the module-load lines, the build directory, the
+needs to run non-interactively: the module-load lines, the build directory
+(`$ROOT/build`, or `$ROOT/src` for the exception above), the
 configure/cmake/make commands, the install prefix (`$ROOT/install`), and the log
-path (`$ROOT/install/build.log`). It re-verifies the compute node, builds with
+path (`$ROOT/build/build.log`). It re-verifies the compute node, builds with
 `-j$NSLOTS`, installs **into the package dir only**, applies permissions, and
 returns a structured summary of what landed and any failures. Retry it
 independently if a step needs adjustment.
@@ -415,6 +480,17 @@ Record expected vs actual in the `Post install instructions > Tests` section of
 > Promotion mechanics: `references/testing-and-promotion.md`. How to write the
 > notes (transcript, not clean recipe): `references/rcs-conventions.md`.
 
+- **Run `module_check` before proposing promotion.** It catches the defects that
+  ship silently — a `SCC_<PKG>_*` variable pointing at a path that does not
+  exist, world-writable files, files users cannot read or execute:
+  ```bash
+  module load module_check
+  module_check -c <pkg>/<version>          # or -p <path>/modulefile.lua
+  ```
+  **Clean output means clean; the exit code is always `0`, so read the output**
+  rather than branching on `$?`. It works on unpublished modules — the
+  `not published` line is informational. Details:
+  `references/testing-and-promotion.md`.
 - Complete every `notes.txt` section (Prerequisites, Building, Post-install
   Tests, Package configuration, Modulefile customization). Keep it honest:
   record what was actually run, skipped steps, and any failures.

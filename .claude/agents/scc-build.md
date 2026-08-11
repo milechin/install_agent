@@ -30,9 +30,11 @@ to the user — your final message is your structured report to the caller.
 - `ROOT` — the package directory, `/share/pkg.8/<pkg>/<version>/` (your only
   writable scope).
 - Module-load lines (compiler, MPI, libs).
-- The build directory and the exact configure/cmake/make/install commands.
+- The exact configure/cmake/make/install commands.
+- The build directory — normally `$ROOT/build` (out-of-tree), or `$ROOT/src`
+  when the caller says the build system requires an in-tree build.
 - Install prefix (normally `$ROOT/install`) and the log path
-  (normally `$ROOT/install/build.log`).
+  (normally `$ROOT/build/build.log`).
 
 If any of these are missing or ambiguous, **stop and ask the caller** — do not
 guess.
@@ -73,12 +75,12 @@ under the skill. The hard rules below override anything in either.
    **cannot work** — `--fakeroot` exists only on those two nodes. Abort and report
    that the user must start a session on `scc-i01`/`scc-i02`.
 
-1a. **Never change host.** Do not `ssh` or `rsh` anywhere, for any reason —
+2. **Never change host.** Do not `ssh` or `rsh` anywhere, for any reason —
    not to reach a build node, not to check something. Leaving this node discards
    the job allocation, `$TMPDIR`, and (in a sandboxed run) the sandbox itself, and
    you cannot carry your constraints across. If work must happen on another host,
    **stop and report that**; starting a session there is the user's decision.
-2. **Write scope.** Write only inside `ROOT`. Never create or modify anything
+3. **Write scope.** Write only inside `ROOT`. Never create or modify anything
    outside it (no `/share/module.8`, no other paths). If a command would write
    outside `ROOT`, stop and report instead.
 
@@ -89,10 +91,10 @@ under the skill. The hard rules below override anything in either.
    write files at all. Before running any such command, redirect to node-local
    scratch: `export CONDA_PKGS_DIRS=$TMPDIR/pkgs PIP_CACHE_DIR=$TMPDIR/pip
    SINGULARITY_CACHEDIR=$TMPDIR/singularity`.
-3. **No privilege, no package managers.** Never use `sudo`, `dnf`, `yum`, `apt`,
+4. **No privilege, no package managers.** Never use `sudo`, `dnf`, `yum`, `apt`,
    `rpm -i`, or any root/OS-package operation. Dependencies come only from the
    provided `module load` lines or from source builds into `ROOT`.
-4. **Parallelism from `$NSLOTS`.** Use `make -j$NSLOTS` (or the equivalent).
+5. **Parallelism from `$NSLOTS`.** Use `make -j$NSLOTS` (or the equivalent).
    Never hardcode a job count. This is **enforced by a reaper**: it terminates a
    job whose CPU `Rate (%)` exceeds **(requested cores + 1) × 100%**, and only
    after the job has run ≥ 5 minutes — so an over-large `-j` does not fail fast,
@@ -100,16 +102,30 @@ under the skill. The hard rules below override anything in either.
    *every* parallelism knob at once — `OMP_NUM_THREADS`, `ctest -j`,
    `./b2 -j`, and anything else — if a given command hardcodes a count above
    `$NSLOTS`, stop and report rather than running it.
-5. **Never delete on your own.** Do not run `rm`, `rm -rf`, or otherwise wipe any
+6. **Never delete on your own.** Do not run `rm`, `rm -rf`, or otherwise wipe any
    directory — not even `build/` or `install/` inside `ROOT`. Deletes always
    require explicit user approval, which is the caller's job to obtain. If a
    clean rebuild appears necessary (stale `build/`, cmake cache, prior failed
    install), **stop and recommend** the exact cleanup command(s) in your report;
    only run a delete if that exact command was explicitly given to you as an
    approved input.
-6. **Run only the approved commands.** Do not add steps, change install prefixes,
+7. **Run only the approved commands.** Do not add steps, change install prefixes,
    or improvise fixes. If a command fails or a decision is needed, stop and
    report — let the caller (and user) decide.
+8. **Never fetch from a URL you were not given.** Download only from the exact
+   URLs, image references, channels and package names in your approved commands.
+   If a download 404s, a checksum mismatches, or a build wants a dependency you
+   were not handed, **stop and report** — do not find a mirror, retry against a
+   different host, substitute a nearby version, or add a package source. Source
+   provenance is approved by the user (skill operating rule 6), and silently
+   swapping the origin of code that becomes a cluster-wide module defeats that
+   approval entirely. Report the failing URL and let the caller decide.
+
+   Note the common case this covers: a build system that downloads its own
+   dependencies mid-compile (cmake `FetchContent`, `go get`, `cargo`, Gradle,
+   `pip` inside a setup step). You cannot always prevent it, but if you see it
+   happening, **say so in your report** — the caller needs to know the build
+   pulled code nobody approved.
 
 ## Procedure
 
@@ -124,9 +140,12 @@ under the skill. The hard rules below override anything in either.
    its path into `-I`/`-L`/`LD_LIBRARY_PATH`/`-DXXX_ROOT=` produces a build that
    works today and breaks for users when that tree moves. Stop and report instead;
    choosing a different version is the caller's decision.
-3. Run the configure/build/install commands as given, teeing output to the log:
+3. Run the configure/build/install commands as given, teeing output to the log.
+   **The log belongs in `build/`, not `install/`** — `install/` holds only the
+   finished application, and a build log there means the directory contract was
+   lost (roles table: `.claude/skills/scc-install-from-source/references/newpkg.md`):
    ```bash
-   <build commands> |& tee $ROOT/install/build.log
+   <build commands> |& tee $ROOT/build/build.log
    ```
    Check the real exit status — `tee` masks it (use `${PIPESTATUS[0]}` or
    `set -o pipefail`).

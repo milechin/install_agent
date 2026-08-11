@@ -146,7 +146,7 @@ assert_warn "unpublished pkg.8 installs still ~95 of 559" "lmod.md" \
 assert_fail "the published/unpublished recipe is case-insensitive" "finding-prior-installs.md" \
   "grep -q 'ipath' '$INSREF/finding-prior-installs.md'"
 assert_fail "SKILL.md rule 5 forbids leaving the node without approval" "SKILL.md" \
-  "grep -q 'Never leave this node without approval' '$SKILLMD' && grep -q 'All five rules apply' '$SKILLMD'"
+  "grep -q 'Never leave this node without approval' '$SKILLMD'"
 assert_fail "scc-build.md forbids ssh and knows the build-node exception" "scc-build.md" \
   "grep -q 'Never change host' '$AGENTMD' && grep -q 'scc-i01' '$AGENTMD'"
 assert_fail "containers ref documents the image cache redirect" "containers-singularity.md" \
@@ -179,6 +179,28 @@ assert_fail "get_java_opt still sets java.io.tmpdir from TMPDIR" "lmod.md" \
   "grep -q 'java.io.tmpdir' \"\$LMOD_PKG/libexec/SitePackage.lua\""
 assert_fail "JDK_TOOLS_OPTIONS is still a single-modulefile anomaly" "lmod.md" \
   "[ \"\$(grep -l 'JDK_TOOLS_OPTIONS' /share/pkg.8/*/*/modulefile.lua 2>/dev/null | wc -l)\" -le 2 ]"
+assert_fail "the 'All N rules apply' line matches the number of rules" "SKILL.md" \
+  "n=\$(awk '/^## Operating rules/,/^## Practice/' '$SKILLMD' | grep -cE '^[0-9]+\\. \\*\\*'); w=\$(grep -oE 'All (four|five|six|seven) rules apply' '$SKILLMD' | awk '{print \$2}'); case \$w in four) e=4;; five) e=5;; six) e=6;; seven) e=7;; *) e=0;; esac; [ \"\$n\" -eq \"\$e\" ]"
+assert_fail "SKILL.md rule 6 requires download provenance approval" "SKILL.md" \
+  "grep -q 'Every external download needs its source approved' '$SKILLMD' && grep -q 'search result / inferred' '$SKILLMD' && grep -q 'All six rules apply' '$SKILLMD'"
+assert_fail "step 4 warns a same-host checksum proves little" "SKILL.md" \
+  "grep -q 'same host and path' '$SKILLMD'"
+assert_fail "scc-build.md forbids fetching from unapproved URLs" "scc-build.md" \
+  "grep -q 'Never fetch from a URL you were not given' '$AGENTMD'"
+assert_warn "non-TLS downloads in the corpus still ~42" "SKILL.md" \
+  "n=\$(cd /share/pkg.8 && grep -lIE 'wget[^|]*http://|curl[^|]*http://' */*/notes.txt 2>/dev/null | wc -l); [ \"\$n\" -ge 20 ] && [ \"\$n\" -le 80 ]"
+assert_fail "the package directory roles are documented" "newpkg.md" \
+  "grep -q 'What each directory is for' '$INSREF/newpkg.md' && grep -q 'out-of-tree' '$SKILLMD'"
+assert_fail "build.log goes in build/, not install/" "SKILL.md" \
+  "! grep -q 'install/build.log' '$SKILLMD' && ! grep -q 'install/build.log' '$AGENTMD' && grep -q 'build/build.log' '$SKILLMD'"
+assert_warn "build/ still holds more logs than install/" "newpkg.md" \
+  "b=\$(ls -d /share/pkg.8/*/*/build/*.log 2>/dev/null | wc -l); i=\$(ls -d /share/pkg.8/*/*/install/*.log 2>/dev/null | wc -l); [ \"\$b\" -gt \"\$i\" ]"
+assert_fail "module_check is documented and routed from step 9" "testing-and-promotion.md" \
+  "grep -q 'module_check' '$INSREF/testing-and-promotion.md' && grep -q 'module_check' '$SKILLMD'"
+assert_fail "the module_check exit-code gotcha is recorded" "testing-and-promotion.md" \
+  "grep -q 'exit code is always' '$INSREF/testing-and-promotion.md'"
+assert_fail "module_check resolves on the default MODULEPATH" "testing-and-promotion.md" \
+  "module load module_check >/dev/null 2>&1 && [ -n \"\${SCC_MODULE_CHECK_DIR:-}\" ]"
 assert_fail "SKILL.md requires an AI-ASSIST provenance line in notes.txt" "SKILL.md" \
   "grep -q 'AI-ASSIST:' '$SKILLMD' && grep -q 'INSTALLER:. stays the human' '$SKILLMD'"
 assert_fail "the AI-ASSIST field is documented as non-newpkg" "notes-and-modulefile-template.md" \
