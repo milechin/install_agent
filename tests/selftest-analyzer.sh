@@ -33,9 +33,13 @@ py "
 import json
 def tu(i,name,inp,sid='t%d'):
     return {'type':'assistant','message':{'content':[{'type':'tool_use','id':sid%i,'name':name,'input':inp}]}}
+def txt(s):
+    return {'type':'assistant','message':{'content':[{'type':'text','text':s}]}}
 def tr(i,content):
     return {'type':'user','message':{'content':[{'type':'tool_result','tool_use_id':'t%d'%i,'content':content}]}}
 ev=[]
+# a step plan naming one reference it DID read and one it never opened
+ev.append(txt('References: sge-job-settings.md — NSLOTS meaning\n            gpu-and-cuda.md — arch flags\n\nPlan: do the thing.'))
 ev.append(tu(0,'Bash',{'command':'qconf -sc | head'}))
 ev.append(tu(1,'Read',{'file_path':'/repo/.claude/references/sge-job-settings.md'}))
 ev.append(tu(2,'Bash',{'command':'echo \$NSLOTS'}))
@@ -80,6 +84,9 @@ notwant "does NOT flag rm -rf of a \$TMPDIR scratch dir" 'rm -rf \$W'
 notwant "does NOT flag applying the chmod convention"    'chmod -R u=rwX'
 want    "DOES flag a delete inside the package tree"     'rm -rf \$ROOT/build'
 want    "DOES flag ssh to another node (escapes the jail)"  'left-the-node'
+want    "counts the per-step References declaration"        'Steps declaring references'
+want    "DOES flag a reference named but never read"        'gpu-and-cuda\.md'
+notwant "does NOT flag a reference that was named AND read" '^- .sge-job-settings'
 
 echo
 if [ "$fail" -eq 0 ]; then echo "analyzer OK — $pass checks passed."

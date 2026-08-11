@@ -32,6 +32,25 @@ common each one actually is.
    Do not run a step's commands until approved. After executing, report results,
    then propose the next step. Never run the whole workflow autonomously.
 
+   **Every proposed plan must open with a `References:` line.** Consult the
+   index in *Bundled references* below and state, for this step:
+
+   ```
+   References: <file> — <the specific thing you are taking from it>
+               <file> — <...>
+               (or: none — <why no reference applies to this step>)
+   ```
+
+   Name a file **only if you actually read it in this session**; if you have not,
+   read it first or do not list it. Listing a file you did not open is worse than
+   listing nothing, because it makes an unchecked step look checked.
+
+   This exists because the index alone does not work. Measured across test runs:
+   when the reference matching the install shape was read, its rule was followed;
+   when it was not read, the same rule was missed — while the index sat in
+   context, correctly describing the file, the whole time. Deciding *per step*
+   is the part that was missing.
+
 2. **Write scope.** The **only** directory you may write to during the install is
    the package directory `newpkg` creates: `/share/pkg.8/<pkg>/<version>/`. **Any
    write or update outside that directory requires explicit user approval**,
@@ -218,6 +237,26 @@ answered here, rather than guessing.
    **12 hours** (`-l h_rt=hh:mm:ss` to override) and builds in the corpus run
    for hours. If the job may not have enough time left, say so and let the user
    restart with a longer limit rather than losing the build mid-compile.
+4. **Declare the install shape, and the references it implies.** Before step 1,
+   say which of these the package is and which references you will therefore
+   read — then read them:
+
+   | Shape | Read |
+   |---|---|
+   | Compiled from source | `references/install-styles.md` |
+   | Prebuilt binary tarball | `references/install-styles.md` |
+   | Container (`.sif`) | `.claude/references/containers-singularity.md` |
+   | Python / R / Perl / MATLAB | `.claude/references/language-ecosystems.md` |
+   | Uses MPI or OpenMP | `.claude/references/mpi-and-openmp.md` |
+   | Uses a GPU | `.claude/references/gpu-and-cuda.md` |
+
+   Shapes combine — a conda package inside a container is both. Prior art often
+   settles this: if the previous version's `notes.txt` runs `conda create`, the
+   shape is a language runtime whatever else it does.
+
+   State it plainly, e.g. *"Shape: conda environment + wrapper script → reading
+   `language-ecosystems.md`."* A wrong guess corrected at this point costs
+   nothing; an unexamined one propagates through every later step.
 
 ## Step 1 — Research (read-only)
 

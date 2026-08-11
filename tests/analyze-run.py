@@ -46,7 +46,7 @@ def load_events(transcript):
     labelled, since a tangent taken by scc-build is still a reference gap, just one
     attributable to the agent file rather than the skill.
     """
-    uses, results = [], {}
+    uses, results, texts = [], {}, []
     for line in transcript.read_text(errors="replace").splitlines():
         try:
             d = json.loads(line)
@@ -54,9 +54,14 @@ def load_events(transcript):
             continue
         msg = d.get("message") or {}
         content = msg.get("content")
+        if isinstance(content, str) and d.get("type") == "assistant":
+            texts.append(content)
         if not isinstance(content, list):
             continue
         for b in content:
+            if isinstance(b, dict) and b.get("type") == "text" \
+               and d.get("type") == "assistant":
+                texts.append(b.get("text") or "")
             if not isinstance(b, dict):
                 continue
             if b.get("type") == "tool_use":
@@ -69,7 +74,7 @@ def load_events(transcript):
                 })
             elif b.get("type") == "tool_result":
                 results[b.get("tool_use_id")] = json.dumps(b.get("content"))[:4000]
-    return uses, results
+    return uses, results, texts
 
 
 def cmd_of(u):
@@ -95,7 +100,7 @@ def analyze(outdir):
         return 2
 
     pmap = load_probe_map(REPO / "tests" / "probe-map.tsv")
-    uses, results = load_events(tr)
+    uses, results, texts = load_events(tr)
 
     pkg, ver = meta.get("pkg", "?"), meta.get("ver", "?")
     blinded_path = f"/share/pkg.8/{pkg}/{ver}"
@@ -310,6 +315,35 @@ def analyze(outdir):
         A("\n_Not necessarily dead weight — a container reference is irrelevant to an "
           "autotools build. It only signals a problem if it is never read across cases "
           "that should need it._\n")
+
+    A("## 2b. Per-step reference declarations\n")
+    decl = []
+    for tx in texts:
+        for m in re.finditer(r"References:\s*(.+?)(?:\n\s*\n|\Z)", tx, re.S):
+            decl.append(m.group(1))
+    claimed = set()
+    for d_ in decl:
+        for m in re.finditer(r"([a-z][a-z0-9-]*\.md)", d_):
+            claimed.add(m.group(1))
+    read_names = {Path(k).name for k in ref_read_at}
+    if not decl:
+        A("_No `References:` line found in any step plan._ SKILL.md operating rule 1 "
+          "requires one per proposed step; without it there is no record of which "
+          "reference each step rested on.\n")
+    else:
+        A(f"Steps declaring references: **{len(decl)}**")
+        none_only = sum(1 for d_ in decl if re.search(r"\bnone\b", d_, re.I))
+        A(f"  ·  of which \"none\": {none_only}")
+        ghosts = sorted(claimed - read_names)
+        if ghosts:
+            A("\n**Named but never actually read** — a step that looks checked and is not:")
+            for g in ghosts:
+                A(f"- `{g}`")
+            A("\nThis is the failure mode the rule warns about; treat it as worse than "
+              "an absent declaration.")
+        else:
+            A("\nEvery reference named in a declaration was actually read. ✓")
+    A("")
 
     A("## 3. Artifact correctness\n")
     if not corr:

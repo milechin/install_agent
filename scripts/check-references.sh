@@ -201,6 +201,12 @@ assert_fail "the module_check exit-code gotcha is recorded" "testing-and-promoti
   "grep -q 'exit code is always' '$INSREF/testing-and-promotion.md'"
 assert_fail "module_check resolves on the default MODULEPATH" "testing-and-promotion.md" \
   "module load module_check >/dev/null 2>&1 && [ -n \"\${SCC_MODULE_CHECK_DIR:-}\" ]"
+assert_fail "rule 1 requires a per-step References: declaration" "SKILL.md" \
+  "grep -q 'must open with a .References:. line' '$SKILLMD' && grep -q 'only if you actually read it' '$SKILLMD'"
+assert_fail "preconditions require declaring the install shape" "SKILL.md" \
+  "grep -q 'Declare the install shape' '$SKILLMD'"
+assert_fail "every shape in the routing table names a real reference" "SKILL.md" \
+  "for f in install-styles containers-singularity language-ecosystems mpi-and-openmp gpu-and-cuda; do grep -q \"\$f.md\" '$SKILLMD' || exit 1; done"
 assert_fail "SKILL.md requires an AI-ASSIST provenance line in notes.txt" "SKILL.md" \
   "grep -q 'AI-ASSIST:' '$SKILLMD' && grep -q 'INSTALLER:. stays the human' '$SKILLMD'"
 assert_fail "the AI-ASSIST field is documented as non-newpkg" "notes-and-modulefile-template.md" \
