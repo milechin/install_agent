@@ -10,25 +10,23 @@ question. Neither answers the first well on its own.
 
 ## Why this exists — the measured case
 
-The `gdal/3.11.5` case study derived its module list from `gdal/3.10.2`'s `notes.txt`
-and built cleanly: all 73 binaries, `gdalinfo --version` fine, the same 144 drivers as
-the production install. Comparing the linkage told a different story:
+A case study of a large C++ library took its module list from the previous version's
+`notes.txt` and built cleanly: every expected binary present, smoke test passing, the
+same feature list as the production install. Comparing the linkage told a different
+story. Against production, the build had:
 
-```
-sandbox libgdal.so.37 -> libarrow.so.1900 ... libxml2.so.2
-real    libgdal.so.37 -> libarrow.so.2200 ... libxml2.so.16 + libxml2.so.2
-```
+- **Version drift.** One dependency was inherited at the version the *previous* release
+  used, several major versions behind what this release expects. Five sonames differed
+  (`libfoo.so.1900` where production had `libfoo.so.2200`). It works today and breaks
+  the day the older module is retired.
+- **Silent fallback to a system library.** Another dependency was *new* in this release
+  and appeared nowhere in the previous version's notes. Without its module the build did
+  not fail — it linked the OS copy (`libxml2.so.2`) instead of the managed one
+  (`libxml2.so.16`). The module system exists to prevent exactly that coupling, and
+  nothing in the build reported it.
 
-Two defects, neither visible from the build or the smoke test:
-
-- **Version drift.** `arrow_cpp/19.0.1` was inherited from prior art; `3.11.5` wants
-  `22.0.0`. Five sonames differ. It works today and breaks whenever arrow 19 is retired.
-- **Silent fallback to a system library.** `libxml2` is a *new* dependency at 3.11.5 —
-  it appears nowhere in `3.10.2`'s notes. Without the module, GDAL did not fail; it
-  linked AlmaLinux's `libxml2.so.2` instead of the managed `libxml2.so.16`. The module
-  system exists to prevent exactly that coupling, and nothing in the build reported it.
-
-Both Spack and conda-forge list `libxml2` for GDAL. Either lookup would have caught it.
+Both Spack and conda-forge listed the missed dependency. Either lookup would have caught
+it. Neither the build, the smoke test, nor the prior notes ever would have.
 
 ## Where the recipes are
 
@@ -67,9 +65,9 @@ The `when=` clause is what makes Spack answer a *version-specific* question, whi
 the whole reason to consult it rather than a generic dependency list:
 
 ```python
-depends_on("proj@6.3.1:", when="@3.9:")   # only for gdal 3.9 and newer
-depends_on("geos@3.8:",   when="+geos")   # only if the geos variant is enabled
-depends_on("libxml2",     when="+libxml2")
+depends_on("libproj@6.3.1:", when="@3.9:")    # only from THIS package's 3.9 onward
+depends_on("libgeom@3.8:",   when="+geom")    # only if the geom variant is enabled
+depends_on("libxml2",        when="+libxml2")
 ```
 
 - `when="@X:"` — applies from version X onward. Match it against **your** target version,
@@ -87,9 +85,9 @@ worse *version guide*.
 ## What these recipes cannot tell you
 
 **They do not give you the version to load on the SCC.** Spack states floors, not
-choices. `proj@6.3.1:` is satisfied by the stale `9.5.1` exactly as well as by the
-`9.7.1` that production uses — so a recipe lookup alone would **not** have caught the
-gdal drift. The version still has to come from `module avail` plus upstream's release
+choices. A floor of `@6.3.1:` is satisfied by a stale `9.5.1` exactly as well as by the
+`9.7.1` a current build wants — so a recipe lookup alone would **not** have caught the
+drift described above. The version still has to come from `module avail` plus upstream's release
 notes for the specific version you are installing.
 
 **They are not a download source of record.** A `source_url`, git tag or sha256 lifted
@@ -109,20 +107,21 @@ A recipe says what the package needs. The changelog says **what changed since th
 version we already have** — the only source for that, and the one that catches things
 neither prior art nor a recipe mentions.
 
-Worked case: GDAL 3.11.0's notes carry a `## New optional dependencies` section saying
-`muparser` is *"strongly recommended to be added as a build and runtime dependency"*
-for VRT expression support. The production `gdal/3.11.5` install does not link it,
-there is no `muparser` module on the cluster, and its `notes.txt` never mentions it.
-Nothing else we check would have surfaced that.
+Worked case: one project's release notes carry a `## New optional dependencies` section
+naming a library as *"strongly recommended to be added as a build and runtime
+dependency"* for a whole feature area. The published SCC install does not link it, no
+module for it exists on the cluster, and its `notes.txt` never mentions it. Neither
+prior art nor a recipe would have surfaced that — only the changelog says it.
 
-Note what it does **not** do: that same section says nothing about `libxml2`, which is
-the dependency the case study actually missed. Changelogs and recipes are complements —
-neither substitutes for the other.
+Note what it does **not** do: that same section was silent about the dependency the
+case study in the previous section actually missed. Changelogs and recipes are
+complements; neither substitutes for the other.
 
 ### Bound the read by what is already installed
 
-Changelogs are huge — GDAL's `NEWS.md` is 11,041 lines — so an unbounded read is both
-useless and a context sink. The bound is the version already on the SCC:
+Changelogs are huge — an active project's `NEWS.md` runs to five figures of lines — so
+an unbounded read is both useless and a context sink. The bound is the version already
+on the SCC:
 
 - **A prior version is installed:** read from the target version's entry down to the
   installed version's entry, and stop there. Everything below it is already reflected
@@ -131,11 +130,12 @@ useless and a context sink. The bound is the version already on the SCC:
   direction of the project without reading its history.
 
 ```bash
-# target 3.11.5, SCC already has 3.10.2 -> 1,304 lines instead of 11,041
-awk '/^# GDAL\/OGR 3\.11\.5/,/^# GDAL\/OGR 3\.10\.2/' NEWS.md
-
-grep -nE '^#+ .*(Release Notes|^## [0-9])' NEWS.md | head    # find the heading form first
+grep -nE '^#+ .*([Rr]elease|[0-9]+\.[0-9]+)' NEWS.md | head   # find the heading form FIRST
+awk '/^# Proj 4\.5\.0/,/^# Proj 4\.2\.1/' NEWS.md             # then bound: target -> installed
 ```
+
+On a real 11,041-line changelog that bound returned 1,304 lines — 12% of the file — and
+still contained every dependency and build-system change that mattered.
 
 Common filenames, at the release tag rather than the default branch: `NEWS`, `NEWS.md`,
 `CHANGES`, `CHANGELOG.md`, `RELEASE_NOTES`, plus `MIGRATION_GUIDE.TXT` where it exists.
@@ -149,11 +149,12 @@ GitHub's releases page is the fallback when the repo keeps no file.
    change which module version you load, and a floor is easy to satisfy accidentally
    with something too old.
 3. **Build-system changes** — new configure/CMake options, changed defaults, new
-   parallelism or precompiled-header support. GDAL 3.11 added
-   `USE_PRECOMPILED_HEADERS` and `EMBED_RESOURCE_FILES`.
+   parallelism or precompiled-header support (e.g. a `USE_PRECOMPILED_HEADERS` or
+   embedded-resource option appearing in a release).
 4. **Things that belong in `notes.txt` or the modulefile** — a shared-library major
-   version bump, new installed binaries, removed or deprecated drivers. GDAL 3.11
-   bumped its soname and added the `gdal` and `gdalenhance` binaries.
+   version bump, new installed binaries, removed or deprecated features. A release
+   that bumps its soname and adds new commands changes both the modulefile and what
+   Step 8 should test.
 
 **A changelog is not a reason to enable something.** Finding a new build option means
 proposing it with a stated benefit for this install and getting it approved like any
@@ -185,4 +186,4 @@ readelf -d <install>/lib*/lib<pkg>.so* | grep NEEDED
 ```
 
 An OS library where a module was expected (`libxml2.so.2` rather than `libxml2.so.16`)
-is the gdal failure repeating itself.
+is the case study above repeating itself.

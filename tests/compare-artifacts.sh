@@ -177,7 +177,9 @@ CC=$(m compare_cmd)
 # NOT $(m case) -- `case` is a bash reserved word and gets re-parsed as a case
 # statement inside command substitution, which fails as an unterminated construct.
 CASE_NAME=$(sed -n 's/^case=//p' "$OUT/run.meta" 2>/dev/null | head -1)
-[ -n "$CC" ] || CC=$(sed -n 's/^COMPARE_CMD=//p' "$REPO/tests/cases/$CASE_NAME.env" 2>/dev/null | head -1)
+# The value is quoted in the case file (it is sourced elsewhere), so strip the quotes.
+[ -n "$CC" ] || CC=$(sed -n 's/^COMPARE_CMD=//p' "$REPO/tests/cases/$CASE_NAME.env" 2>/dev/null \
+                     | head -1 | sed 's/^"\(.*\)"$/\1/; s/^'\''\(.*\)'\''$/\1/')
 A "## 5. Functional comparison"
 A ""
 if [ "$FUNCTIONAL" != 1 ]; then

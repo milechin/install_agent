@@ -345,13 +345,12 @@ no OS package manager — see operating rule 3).
    for each dependency upstream names that prior art lacks, say where it came from.
    **Report the deltas in the step plan.**
 
-This ordering is not bureaucratic. A `gdal/3.11.5` case study inherited its module
-list from `gdal/3.10.2` and built cleanly — every binary present, smoke test passing,
-same driver list as production — while linking `libarrow.so.1900` instead of `2200`
-and falling back to the OS `libxml2.so.2` because the new `libxml2` dependency was
-never noticed. **Missing dependencies mostly do not fail the build.** They subtract
-capability, or bind the install to an unmanaged system library, and nothing before
-Step 8 will tell you.
+This ordering is not bureaucratic. A case study that inherited its module list from the
+previous version built cleanly — every binary present, smoke test passing, the same
+feature list as production — while linking one dependency several major versions stale
+and falling back to an OS library because a newly-added dependency was never noticed.
+**Missing dependencies mostly do not fail the build.** They subtract capability, or bind
+the install to an unmanaged system library, and nothing before Step 8 will tell you.
 
 **Every dependency must resolve through the module system — verify, don't assume.**
 

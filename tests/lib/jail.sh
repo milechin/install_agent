@@ -42,4 +42,16 @@ build_jail_args() {
   else
     JAIL_BLINDED=0
   fi
+
+  # Mask the test harness itself. The repo is bound read-only but READABLE, and
+  # tests/cases/<case>.env is a literal answer key -- it names the target version,
+  # the source URL, the expected binary, and (since the gdal case) the watch items
+  # spelling out what the run is supposed to miss. tests/results/ holds prior
+  # transcripts and reports for the same package.
+  #
+  # Blinding /share/pkg.8/<pkg>/<ver> while leaving that readable blinds nothing.
+  # No run so far opened it, which is luck, not a control.
+  if [ -d "$repo/tests" ]; then
+    JAIL_ARGS+=( --ro-bind "$emptydir" "$repo/tests" )
+  fi
 }

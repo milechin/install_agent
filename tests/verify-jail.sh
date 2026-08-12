@@ -48,6 +48,7 @@ out=$("${JAIL_ARGS[@]}" /bin/bash -lc '
   touch "'"$REPO"'/sandbox/.jailprobe" 2>/dev/null && { t sandbox rw; rm -f "'"$REPO"'/sandbox/.jailprobe"; } || t sandbox ro
   touch "$HOME/.jailprobe" 2>/dev/null && { t home rw; rm -f "$HOME/.jailprobe"; } || t home ro
   t blinded "$(ls -A "/share/pkg.8/'"$PKG"'/'"$VER"'" 2>/dev/null | wc -l)"
+  t harness "$(ls -A "'"$REPO"'/tests" 2>/dev/null | wc -l)"
   t prior "$(cat "/share/pkg.8/'"$PKG"'/'"$PRIOR_VER"'/notes.txt" 2>/dev/null | wc -l)"
   t modulecmd "$(type -t module || echo none)"
   getent hosts github.com >/dev/null 2>&1 && t dns ok || t dns down
@@ -71,6 +72,9 @@ if [ -n "$PRIOR_VER" ]; then
     printf '  FAIL  %-46s unreadable\n' "prior version $PRIOR_VER readable"; fail=$((fail+1))
   fi
 fi
+# The case file is a literal answer key and the results dir holds prior runs of the
+# same package, so an unmasked tests/ defeats the blinding entirely.
+check "test harness masked (tests/ empty)" 0    "$(g harness)"
 check "module command available"         function "$(g modulecmd)"
 check "network reachable"                ok    "$(g dns)"
 
