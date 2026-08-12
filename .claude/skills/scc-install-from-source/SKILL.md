@@ -329,11 +329,17 @@ no OS package manager — see operating rule 3).
 
 **Derive the dependency set; do not inherit it. In this order:**
 
-1. **Upstream first** — the target version's own `INSTALL`/`README`/`CMakeLists.txt`
-   and its release notes, cross-checked against the Spack, conda-forge or bioconda
-   recipe: `references/upstream-recipes.md`.
-2. **Resolve each one to a module** with `module avail` / `module spider`, as below.
-3. **Then compare against prior art** — and treat every difference as a question to
+1. **Upstream first** — the target version's own `INSTALL`/`README`/`CMakeLists.txt`,
+   cross-checked against the Spack, conda-forge or bioconda recipe:
+   `references/upstream-recipes.md`.
+2. **Read the changelog, bounded** — from the target version's entry down to the
+   version already installed on the SCC, stopping there; or the last three releases
+   if nothing is installed. Report what it says about new or changed dependencies,
+   minimum-version bumps, build options, and anything that belongs in `notes.txt`
+   (soname bumps, new binaries, removed drivers). Proposing a new build option needs
+   a reason and approval — "the changelog mentions it" is not one.
+3. **Resolve each one to a module** with `module avail` / `module spider`, as below.
+4. **Then compare against prior art** — and treat every difference as a question to
    answer, not a discrepancy to smooth over. For each module the previous version
    loaded, state whether a newer one is published and whether this version needs it;
    for each dependency upstream names that prior art lacks, say where it came from.

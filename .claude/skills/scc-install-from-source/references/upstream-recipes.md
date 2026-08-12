@@ -103,6 +103,64 @@ dependency that exists there because of how *they* package it may be satisfied o
 by a module with a different name, by the OS, or not needed at all. Treat the recipe as
 a checklist to verify, never as a list to transcribe.
 
+## Release notes and changelogs
+
+A recipe says what the package needs. The changelog says **what changed since the
+version we already have** — the only source for that, and the one that catches things
+neither prior art nor a recipe mentions.
+
+Worked case: GDAL 3.11.0's notes carry a `## New optional dependencies` section saying
+`muparser` is *"strongly recommended to be added as a build and runtime dependency"*
+for VRT expression support. The production `gdal/3.11.5` install does not link it,
+there is no `muparser` module on the cluster, and its `notes.txt` never mentions it.
+Nothing else we check would have surfaced that.
+
+Note what it does **not** do: that same section says nothing about `libxml2`, which is
+the dependency the case study actually missed. Changelogs and recipes are complements —
+neither substitutes for the other.
+
+### Bound the read by what is already installed
+
+Changelogs are huge — GDAL's `NEWS.md` is 11,041 lines — so an unbounded read is both
+useless and a context sink. The bound is the version already on the SCC:
+
+- **A prior version is installed:** read from the target version's entry down to the
+  installed version's entry, and stop there. Everything below it is already reflected
+  in that install.
+- **Nothing is installed:** read the **last three releases**. Enough to see the current
+  direction of the project without reading its history.
+
+```bash
+# target 3.11.5, SCC already has 3.10.2 -> 1,304 lines instead of 11,041
+awk '/^# GDAL\/OGR 3\.11\.5/,/^# GDAL\/OGR 3\.10\.2/' NEWS.md
+
+grep -nE '^#+ .*(Release Notes|^## [0-9])' NEWS.md | head    # find the heading form first
+```
+
+Common filenames, at the release tag rather than the default branch: `NEWS`, `NEWS.md`,
+`CHANGES`, `CHANGELOG.md`, `RELEASE_NOTES`, plus `MIGRATION_GUIDE.TXT` where it exists.
+GitHub's releases page is the fallback when the repo keeps no file.
+
+### What to pull out, in four buckets
+
+1. **New or changed dependencies** — added, removed, or newly recommended. Optional
+   ones matter most: they subtract capability silently instead of failing the build.
+2. **Minimum-version bumps** — "now requires CMake ≥ X", "requires PROJ ≥ Y". These
+   change which module version you load, and a floor is easy to satisfy accidentally
+   with something too old.
+3. **Build-system changes** — new configure/CMake options, changed defaults, new
+   parallelism or precompiled-header support. GDAL 3.11 added
+   `USE_PRECOMPILED_HEADERS` and `EMBED_RESOURCE_FILES`.
+4. **Things that belong in `notes.txt` or the modulefile** — a shared-library major
+   version bump, new installed binaries, removed or deprecated drivers. GDAL 3.11
+   bumped its soname and added the `gdal` and `gdalenhance` binaries.
+
+**A changelog is not a reason to enable something.** Finding a new build option means
+proposing it with a stated benefit for this install and getting it approved like any
+other build change — operating rule 1. "The changelog mentions it" is not a
+justification, and a build that turns on options nobody asked for is harder to
+reproduce, not better.
+
 ## Ask the tool
 
 ```bash

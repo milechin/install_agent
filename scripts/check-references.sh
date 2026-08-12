@@ -483,6 +483,18 @@ if [ "$NET" = 1 ]; then
   # conda-forge. If samtools ever appears there this claim needs rewording.
   assert_warn "samtools absent from conda-forge"  "upstream-recipes.md" \
     "[ \"\$(http $CF/samtools-feedstock/main/recipe/meta.yaml)\" != 200 ]"
+
+  # The changelog recipe is worked through GDAL's NEWS.md AT THE TAG. Fetching the
+  # default branch instead would silently describe a different version, so the tag is
+  # part of the claim. The awk bound is checked on the real file, not asserted in prose:
+  # if upstream restyles its headings the span collapses and this fires.
+  GNEWS=https://raw.githubusercontent.com/OSGeo/gdal/v3.11.5/NEWS.md
+  assert_fail "gdal NEWS.md fetchable at the release tag" "upstream-recipes.md" \
+    "[ \"\$(http $GNEWS)\" = 200 ]"
+  assert_warn "changelog span 3.11.5->3.10.2 stays a small slice" "upstream-recipes.md" \
+    "t=\$(curl -sL --max-time 20 $GNEWS); a=\$(printf '%s' \"\$t\" | wc -l); \
+     b=\$(printf '%s' \"\$t\" | awk '/^# GDAL\/OGR 3\.11\.5/,/^# GDAL\/OGR 3\.10\.2/' | wc -l); \
+     [ \$b -gt 100 ] && [ \$b -lt \$(( a / 4 )) ]"
 else
   skip "recipe endpoints not requested (use --net)" "upstream-recipes.md"
 fi
