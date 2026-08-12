@@ -27,12 +27,17 @@
 #
 set -uo pipefail
 
-CORPUS=0; VERBOSE=0; SELFTEST=0
+CORPUS=0; VERBOSE=0; SELFTEST=0; NET=0
 for a in "$@"; do
   case "$a" in
     --corpus)    CORPUS=1 ;;
     --verbose|-v) VERBOSE=1 ;;
     --self-test) SELFTEST=1 ;;
+    # Off by default: every other check in this suite is local and read-only, and
+    # that property is worth keeping. --net is the only thing here that leaves the
+    # cluster, and it only ever issues HEAD-like GETs to public raw.githubusercontent
+    # URLs that upstream-recipes.md already tells the agent to fetch.
+    --net)       NET=1 ;;
     --help|-h)   sed -n '2,30p' "$0"; exit 0 ;;
     *) echo "unknown option: $a (try --help)"; exit 2 ;;
   esac
@@ -66,6 +71,10 @@ assert_warn() {
 }
 
 skip() { printf '  %sskip%s %-58s %s(%s)%s\n' "$B" "$N" "$1" "$B" "$2" "$N"; nskip=$((nskip+1)); }
+
+# http <url> -> the status code, or 000 if the request never completed. Bounded so a
+# hung endpoint cannot stall the suite.
+http() { curl -sL -o /dev/null -w '%{http_code}' --max-time 20 "$1" 2>/dev/null || echo 000; }
 head2() { echo; echo "== $1 =="; }
 
 # ---------------------------------------------------------------- self-test
@@ -77,14 +86,24 @@ if [ "$SELFTEST" = 1 ]; then
   assert_fail "a false condition should FAIL" "self-test" '[ 1 -eq 2 ]'
   assert_warn "a true condition should pass"  "self-test" 'echo abc | grep -q abc'
   assert_warn "a false condition should WARN" "self-test" 'echo abc | grep -q zzz'
+  want_ok=2
+  if [ "$NET" = 1 ]; then
+    # Prove http() can tell a live endpoint from a dead one. Without this, every
+    # --net assertion could be passing because the helper always returns the same
+    # thing -- the failure mode the whole self-test exists to rule out.
+    head2 "expect: ok, ok  (--net helper)"
+    assert_fail "http() sees a real page as 200"   "self-test" '[ "$(http https://raw.githubusercontent.com/spack/spack-packages/develop/README.md)" = 200 ]'
+    assert_fail "http() sees a bogus path as non-200" "self-test" '[ "$(http https://raw.githubusercontent.com/spack/spack-packages/develop/no-such-file-xyzzy)" != 200 ]'
+    want_ok=4
+  fi
   echo
-  if [ "$nfail" = 1 ] && [ "$nwarn" = 1 ] && [ "$npass" = 2 ]; then
-    echo "${G}self-test passed${N}: 1 FAIL + 1 WARN + 2 ok, exactly as expected."
+  if [ "$nfail" = 1 ] && [ "$nwarn" = 1 ] && [ "$npass" = "$want_ok" ]; then
+    echo "${G}self-test passed${N}: 1 FAIL + 1 WARN + $want_ok ok, exactly as expected."
     echo "A green run of the real suite therefore means 'checked and passed',"
     echo "not 'silently always passes'."
     exit 0
   fi
-  echo "${R}self-test BROKEN${N}: got fail=$nfail warn=$nwarn pass=$npass, expected 1/1/2."
+  echo "${R}self-test BROKEN${N}: got fail=$nfail warn=$nwarn pass=$npass, expected 1/1/$want_ok."
   exit 1
 fi
 
@@ -432,6 +451,40 @@ if [ "$CORPUS" = 1 ]; then
   cd - >/dev/null || true
 else
   skip "corpus greps not requested (use --corpus)" "install-styles.md"
+fi
+
+# ---------------------------------------------------------------- upstream recipes
+# The URLs in upstream-recipes.md are the one part of the reference set that lives
+# outside this cluster, so it is the one part that can rot without anything here
+# changing. conda-forge's meta.yaml -> recipe.yaml migration is already in flight and
+# broke a hardcoded URL in the tool this reference was modelled on; these assertions
+# are what catch the next such move.
+if [ "$NET" = 1 ]; then
+  head2 "upstream recipe endpoints (--net)"
+  SPACK=https://raw.githubusercontent.com/spack/spack-packages/develop/repos/spack_repo/builtin/packages
+  CF=https://raw.githubusercontent.com/conda-forge
+  BIOC=https://raw.githubusercontent.com/bioconda/bioconda-recipes/master/recipes
+
+  assert_fail "spack-packages serves a package.py" "upstream-recipes.md" \
+    "[ \"\$(http $SPACK/gdal/package.py)\" = 200 ]"
+  # The reference tells the agent NOT to use the old in-tree path. If that path ever
+  # works again the reference is wrong, so assert the claim, not just the replacement.
+  assert_fail "old in-tree spack path is still dead" "upstream-recipes.md" \
+    "[ \"\$(http https://raw.githubusercontent.com/spack/spack/develop/var/spack/repos/builtin/packages/gdal/package.py)\" != 200 ]"
+  # Both conda-forge formats must be tried: these two packages disagree about which
+  # one they use, which is precisely why the reference says a 404 is not "no recipe".
+  assert_fail "conda-forge gdal uses recipe.yaml" "upstream-recipes.md" \
+    "[ \"\$(http $CF/gdal-feedstock/main/recipe/recipe.yaml)\" = 200 ]"
+  assert_fail "conda-forge guile uses meta.yaml"  "upstream-recipes.md" \
+    "[ \"\$(http $CF/guile-feedstock/main/recipe/meta.yaml)\" = 200 ]"
+  assert_fail "bioconda serves samtools"          "upstream-recipes.md" \
+    "[ \"\$(http $BIOC/samtools/meta.yaml)\" = 200 ]"
+  # ...and the reason bioconda is listed at all: life-sciences packages are not in
+  # conda-forge. If samtools ever appears there this claim needs rewording.
+  assert_warn "samtools absent from conda-forge"  "upstream-recipes.md" \
+    "[ \"\$(http $CF/samtools-feedstock/main/recipe/meta.yaml)\" != 200 ]"
+else
+  skip "recipe endpoints not requested (use --net)" "upstream-recipes.md"
 fi
 
 # ---------------------------------------------------------------- unverifiable

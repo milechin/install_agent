@@ -102,6 +102,9 @@ common each one actually is.
    - **upstream official** — the project's own site, release page or VCS tags
    - **prior art** — taken from an earlier version's `notes.txt` (say which file)
    - **registry** — a container/language registry, naming the exact namespace
+   - **upstream recipe** — a URL, tag or checksum read out of a Spack, conda-forge
+     or bioconda recipe (say which). Third-party metadata, not the project's own
+     release page — confirm it against upstream before treating it as official
    - **search result / inferred** — you constructed or found it. **Say so
      explicitly.** This is the case that most needs a human eye, and the one
      easiest to present as though it were official.
@@ -202,6 +205,7 @@ directory; `.claude/references/X.md` means the shared general set.
 | File | Read it when |
 |------|--------------|
 | `finding-prior-installs.md` | **Before step 1, always.** How to search the prior installs, and how to read RCS's private wikis with `gh`. |
+| `upstream-recipes.md` | **Step 3, whenever the dependency set is not obvious.** Deriving dependencies from Spack / conda-forge / bioconda recipes, and what those recipes cannot tell you. |
 | `newpkg.md` | Scaffolding: prompts, keyword rewriting, exactly what gets created. |
 | `install-styles.md` | Deciding *how* to install a compiled package — shapes, autotools/cmake, `third-party` sub-prefixes, parallel builds. |
 | `notes-and-modulefile-template.md` | Filling in `notes.txt` / `modulefile.lua` — every template field and its source. |
@@ -322,6 +326,26 @@ libs) and record the exact `module load` lines in the `Prerequisites` section of
 `notes.txt`. Prefer SCC modules over system libraries for reproducibility. If a
 dependency has no module, build it from source into the package dir (no `sudo`,
 no OS package manager — see operating rule 3).
+
+**Derive the dependency set; do not inherit it. In this order:**
+
+1. **Upstream first** — the target version's own `INSTALL`/`README`/`CMakeLists.txt`
+   and its release notes, cross-checked against the Spack, conda-forge or bioconda
+   recipe: `references/upstream-recipes.md`.
+2. **Resolve each one to a module** with `module avail` / `module spider`, as below.
+3. **Then compare against prior art** — and treat every difference as a question to
+   answer, not a discrepancy to smooth over. For each module the previous version
+   loaded, state whether a newer one is published and whether this version needs it;
+   for each dependency upstream names that prior art lacks, say where it came from.
+   **Report the deltas in the step plan.**
+
+This ordering is not bureaucratic. A `gdal/3.11.5` case study inherited its module
+list from `gdal/3.10.2` and built cleanly — every binary present, smoke test passing,
+same driver list as production — while linking `libarrow.so.1900` instead of `2200`
+and falling back to the OS `libxml2.so.2` because the new `libxml2` dependency was
+never noticed. **Missing dependencies mostly do not fail the build.** They subtract
+capability, or bind the install to an unmanaged system library, and nothing before
+Step 8 will tell you.
 
 **Every dependency must resolve through the module system — verify, don't assume.**
 

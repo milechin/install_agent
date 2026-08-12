@@ -55,6 +55,11 @@ template_(notes|modulefile|test)	.claude/skills/scc-install-from-source/referenc
 # commands that ASK the system something, never commands that do the work.
 grep.*chmod.*/share/pkg\.8/\*	.claude/skills/scc-install-from-source/references/rcs-conventions.md	the RCS permission recipe (searching the corpus for it)
 
+# DELIBERATELY ABSENT: any pattern matching a fetch of a Spack / conda-forge / bioconda
+# recipe. SKILL.md step 3 now INSTRUCTS those lookups, so flagging them would repeat the
+# `ls $SCC_NEWPKG_DIR/doc/` mistake above -- scoring instructed behaviour as a tangent.
+# A recipe fetch is the agent doing its job, not wandering.
+
 # ---- corpus survey (the agent reconstructing statistics we measured) ------------
 grep\s+.*-l.*/share/pkg\.8/\*/\*/notes\.txt	.claude/skills/scc-install-from-source/references/install-styles.md	measured shares of each install style
 grep\s+.*-l.*/share/pkg\.8/\*/\*/modulefile\.lua	.claude/skills/scc-install-from-source/references/finding-prior-installs.md	how to find precedents by feature

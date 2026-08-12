@@ -32,6 +32,15 @@ the exact prerequisites, compiler choice, configure flags, and known failures fo
 software on this cluster. `newpkg` itself reads the latest prior modulefile to pre-fill
 category, description, URL and keywords.
 
+**But: prior art is the best guide to SCC *conventions* and the worst guide to
+*dependency versions*.** Flags, RPATH wiring, permission recipes and local quirks are
+what it uniquely knows — copy those. The module list is a snapshot of what the *previous*
+version needed, and it silently rots: dependencies gain new requirements, and the
+versions it names fall behind what is published. A `gdal/3.11.5` case study inherited
+`gdal/3.10.2`'s list and built cleanly while linking a stale arrow and the OS `libxml2`
+instead of the `libxml2` module that 3.11.5 introduced. Derive the dependency set from
+upstream and re-resolve every version — `upstream-recipes.md`, and Step 3 of the skill.
+
 Related packages are worth reading even when the name differs — `dirac/24`'s notes state
 outright that its Boost recipe was "swiped from the boost/1.83.0 notes.txt".
 
