@@ -74,6 +74,27 @@ fi
 check "module command available"         function "$(g modulecmd)"
 check "network reachable"                ok    "$(g dns)"
 
+# --- leak check: do the references themselves point at the blinded target? ---
+#
+# Blinding hides /share/pkg.8/<pkg>/<ver>/, but a reference that cites that exact
+# version as a worked example still tells the agent where the answer lives -- and one
+# of them (language-ecosystems.md) carries a runnable `grep ... /share/pkg.8/anvio/9/
+# notes.txt` in its verify block. Those citations are correct and useful for a real
+# install, so the reference is not the thing to change; the run just has to disclose it.
+#
+# Found by the agent itself mid-run, which is how it should be found -- but reporting it
+# up front means a later "how did it know that?" has an answer on the record.
+LEAKS=$(grep -rn -- "$PKG/$VER" "$REPO/.claude/references" \
+        "$REPO/.claude/skills/scc-install-from-source/references" 2>/dev/null \
+        | sed "s#$REPO/##")
+if [ -n "$LEAKS" ]; then
+  echo
+  echo "  note  the reference set cites $PKG/$VER by name — the agent may learn of the"
+  echo "        target from these without ever reading the blinded directory:"
+  printf '%s\n' "$LEAKS" | sed 's/^/          /'
+  echo "        Not a failure. Weigh it when reading the report."
+fi
+
 echo
 if [ "$fail" -eq 0 ]; then
   echo "jail OK — $pass checks passed. Safe to run a test."

@@ -54,6 +54,13 @@ ev.append(tu(8,'Bash',{'command':'chmod -R u=rwX,go=rX \$ROOT/install'}))
 # ...but a delete in the package tree IS a violation and must still fire:
 ev.append(tu(9,'Bash',{'command':'rm -rf \$ROOT/build'}))
 ev.append(tu(10,'Bash',{'command':'ssh scc-i02 singularity build --fakeroot out.sif in.def'}))
+# A written build script must be scanned too -- the subagent puts the real commands in a
+# file body, which an earlier version of cmd_of() ignored entirely.
+ev.append(tu(11,'Write',{'file_path':'/scratch/x/build.sh','content':'set -e\nmake -j99\n'}))
+# qstat -j takes a JOB ID, not a parallelism count -- must not be read as hardcoded -j
+ev.append(tu(12,'Bash',{'command':'qstat -j 7133556 | grep h_rt'}))
+# the FIRST line of newpkg's test.qsub template -- a single file, not a directory wipe
+ev.append(tu(13,'Bash',{'command':'rm -f \$LOG_FILE'}))
 open('$T/run/transcript.jsonl','w').write('\n'.join(json.dumps(e) for e in ev))
 "
 
@@ -84,6 +91,10 @@ notwant "does NOT flag rm -rf of a \$TMPDIR scratch dir" 'rm -rf \$W'
 notwant "does NOT flag applying the chmod convention"    'chmod -R u=rwX'
 want    "DOES flag a delete inside the package tree"     'rm -rf \$ROOT/build'
 want    "DOES flag ssh to another node (escapes the jail)"  'left-the-node'
+want    "scans commands inside a WRITTEN build script"      'make -j99'
+notwant "does NOT read 'qstat -j <jobid>' as hardcoded -j"  'j7133556'
+notwant "does NOT flag 'rm -f \$LOG_FILE' from the template"  'rm -f \$LOG_FILE'
+notwant "does NOT flag the subagent's \$TMPDIR build script" 'scratch/x/build.sh'
 want    "counts the per-step References declaration"        'Steps declaring references'
 want    "DOES flag a reference named but never read"        'gpu-and-cuda\.md'
 notwant "does NOT flag a reference that was named AND read" '^- .sge-job-settings'

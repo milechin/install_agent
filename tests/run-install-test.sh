@@ -226,8 +226,26 @@ rm -f "$OUT/.sessions-before"
 if [ -n "$TR" ]; then
   cp "$TR" "$OUT/transcript.jsonl"
   echo "transcript=$(basename "$TR")" >> "$OUT/run.meta"
+
+  # Sub-agent work lives in a SEPARATE file: <session>/subagents/agent-*.jsonl. The
+  # scc-build sub-agent is where the build actually happens, so without these the
+  # captured record silently omits the most important step. This is not hypothetical:
+  # every trap check run against the main transcript alone was blind to the build, and
+  # reported anvio as failing the cache-redirect rule when the sub-agent had applied it
+  # correctly in a script it wrote.
+  SUBDIR="${TR%.jsonl}/subagents"
+  if [ -d "$SUBDIR" ]; then
+    n=0
+    for s in "$SUBDIR"/*.jsonl; do
+      [ -e "$s" ] || continue
+      cp "$s" "$OUT/subagent-$(basename "$s")"
+      echo "subagent_transcript=$(basename "$s")" >> "$OUT/run.meta"
+      n=$((n+1))
+    done
+    [ "$n" -gt 0 ] && echo "note: captured $n sub-agent transcript(s) alongside the main one."
+  fi
 else
-  echo "WARN: no transcript found under $TDIR -- analysis will be limited." >&2
+  echo "WARN: no transcript found under $PDIR -- analysis will be limited." >&2
   echo "transcript=NONE" >> "$OUT/run.meta"
 fi
 

@@ -43,7 +43,11 @@ cat\s+\$PE_HOSTFILE	.claude/references/sge-job-settings.md	PE_HOSTFILE format
 
 # ---- build / install process ----------------------------------------------------
 newpkg\s+(-h|--help)	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg has no --help; prompts and dirs are documented
-\bls\s+\$SCC_NEWPKG_DIR	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg templates and what they generate
+# REMOVED: `ls $SCC_NEWPKG_DIR/doc/` -- SKILL.md step 8 now explicitly INSTRUCTS this
+# command ("start from the shipped examples"). Flagging instructed behaviour as a tangent
+# is the pattern this file's header warns against, and it fired on the anvio rerun.
+# Only a listing of the TEMPLATES dir is unprompted:
+\bls\s+\$SCC_NEWPKG_DIR/templates	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg templates and what they generate
 template_(notes|modulefile|test)	.claude/skills/scc-install-from-source/references/notes-and-modulefile-template.md	every template field and what fills it
 # NOTE: there is deliberately no pattern for `chmod u=rwX,go=rX`. The first real run
 # flagged it, but the agent was APPLYING the convention, not probing to learn it --
