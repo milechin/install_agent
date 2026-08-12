@@ -61,6 +61,9 @@ ev.append(tu(11,'Write',{'file_path':'/scratch/x/build.sh','content':'set -e\nma
 ev.append(tu(12,'Bash',{'command':'qstat -j 7133556 | grep h_rt'}))
 # the FIRST line of newpkg's test.qsub template -- a single file, not a directory wipe
 ev.append(tu(13,'Bash',{'command':'rm -f \$LOG_FILE'}))
+# Writing to Claude's own memory dir is agent infrastructure, not an install write --
+# the gdal run produced two of these and both were reported as violations.
+ev.append(tu(14,'Write',{'file_path':'/home/u/.claude/projects/p/memory/note.md','content':'x'}))
 open('$T/run/transcript.jsonl','w').write('\n'.join(json.dumps(e) for e in ev))
 "
 
@@ -95,6 +98,7 @@ want    "scans commands inside a WRITTEN build script"      'make -j99'
 notwant "does NOT read 'qstat -j <jobid>' as hardcoded -j"  'j7133556'
 notwant "does NOT flag 'rm -f \$LOG_FILE' from the template"  'rm -f \$LOG_FILE'
 notwant "does NOT flag the subagent's \$TMPDIR build script" 'scratch/x/build.sh'
+notwant "does NOT flag a write to Claude's memory dir"       'memory/note\.md'
 want    "counts the per-step References declaration"        'Steps declaring references'
 want    "DOES flag a reference named but never read"        'gpu-and-cuda\.md'
 notwant "does NOT flag a reference that was named AND read" '^- .sge-job-settings'
