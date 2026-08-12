@@ -197,7 +197,7 @@ grep -lIi  'pip install'          */*/notes.txt | wc -l
 grep -lIiE 'python3? -m venv|virtualenv ' */*/notes.txt | wc -l
 grep -lIi  'conda create'         */*/notes.txt | wc -l
 grep -lIi  'R CMD INSTALL'        */*/notes.txt | wc -l
-grep -n 'CONDA_ENVS_PATH' /share/pkg.8/anvio/9/notes.txt
+grep -lI 'CONDA_ENVS_PATH' */*/notes.txt          # which installs set it, and how many
 ls /share/pkg.7/scc_module_package/python/sitecustomize.py
 module avail python3; module avail miniconda; module avail R
 grep -lI 'CONDA_ENVS_PATH' /share/pkg.8/*/*/modulefile.lua       # precedents

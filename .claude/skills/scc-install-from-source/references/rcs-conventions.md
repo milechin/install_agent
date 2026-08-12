@@ -136,9 +136,13 @@ chmod -R a+X $INSTALL_DIR/bin
 Honest note on prevalence: **almost no notes record a recursive permission command**, and
 the `chmod` calls that do appear are mostly `chmod +x` on individual wrapper scripts.
 Recursive permissions are an RCS rule carried in `SKILL.md` and the `scc-build` agent
-rather than something the corpus demonstrates. `anvio/9` is one of the few that spells
-out the reasoning: *"protects the central software installation so other users cannot
-accidentally modify or corrupt files."*
+rather than something the corpus demonstrates. A handful of installs spell out the
+reasoning — it *"protects the central software installation so other users cannot
+accidentally modify or corrupt files."* Find them with:
+
+```bash
+grep -lIi 'accidentally modify or corrupt' /share/pkg.8/*/*/notes.txt
+```
 
 ## Writing notes.txt
 

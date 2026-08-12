@@ -69,6 +69,14 @@ they change.
   attested only by a single installer's `notes.txt` comment does not belong
   there — teach the search instead (`finding-prior-installs.md`). Practices go
   in `rcs-conventions.md`; binding rules go in `SKILL.md`.
+- **Cite specific installs freely — except a current test case.** Worked examples are
+  the evidence behind a claim, so `palm/25.10`, `root/6.32.06` and the rest stay named.
+  But a reference naming a package/version listed in `tests/cases/*.env` hands the agent
+  the answer the jail is blinding, and the run then measures reading comprehension
+  instead of reference quality. For those, teach the search rather than naming the
+  install. `check-references.sh` enforces this across every case file — an `anvio/9`
+  citation, including a runnable `grep` of its `notes.txt`, survived two scored anvio
+  runs before that check existed.
 - **Don't document what a tool already prints.** If `man`, `--help`, `qconf` or
   `module` answers it, cite the command and document only the SCC-specific part.
   Each reference has an *Ask the tool* section for this.

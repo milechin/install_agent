@@ -3,7 +3,7 @@
 # check-references.sh — validate the claims in the SCC reference files
 #
 #   .claude/references/                                    general SCC facts (8)
-#   .claude/skills/scc-install-from-source/references/      the install process (6)
+#   .claude/skills/scc-install-from-source/references/      the install process (7)
 #
 # STRICTLY READ-ONLY. This script never creates, modifies or deletes anything, never
 # submits a job, and never provokes a system daemon. See "SAFETY" below.
@@ -136,7 +136,7 @@ for f in scc-environment lmod sge-job-settings troubleshooting gpu-and-cuda mpi-
   assert_fail "  ...carries a 'When installing software' section" "$f.md" \
     "grep -q '^## When installing software' '$GENREF/$f.md'"
 done
-for f in newpkg notes-and-modulefile-template install-styles testing-and-promotion finding-prior-installs rcs-conventions; do
+for f in newpkg notes-and-modulefile-template install-styles testing-and-promotion finding-prior-installs upstream-recipes rcs-conventions; do
   assert_fail "install: $f.md" "layout" "[ -f '$INSREF/$f.md' ]"
 done
 assert_fail "no general reference left inside the skill" "layout" \
@@ -451,6 +451,28 @@ if [ "$CORPUS" = 1 ]; then
   cd - >/dev/null || true
 else
   skip "corpus greps not requested (use --corpus)" "install-styles.md"
+fi
+
+# ---------------------------------------------------------------- test-case leakage
+# A reference that names a test case's package/version hands the agent the answer the
+# jail is blinding. verify-jail.sh checks this too, but only for the ONE case being
+# launched and only at run time -- which is how an `anvio/9` citation survived two
+# scored anvio runs. This checks EVERY case, every time the suite runs.
+#
+# Citing specific installs is otherwise encouraged: worked examples are the evidence
+# behind a claim. The rule is narrow -- do not name a package that is a current case;
+# teach the search that finds it instead.
+head2 "test-case leakage — references must not name a case's pkg/version"
+if compgen -G "$REPO/tests/cases/*.env" >/dev/null 2>&1; then
+  for cf in "$REPO"/tests/cases/*.env; do
+    cpkg=$(sed -n 's/^PKG=//p' "$cf" | head -1)
+    cver=$(sed -n 's/^VER=//p' "$cf" | head -1)
+    [ -n "$cpkg" ] && [ -n "$cver" ] || continue
+    assert_fail "no reference names $cpkg/$cver" "$(basename "$cf")" \
+      "! grep -rqF -- '$cpkg/$cver' '$REPO/.claude/references' '$REPO/.claude/skills/scc-install-from-source/references' '$REPO/.claude/skills/scc-install-from-source/SKILL.md'"
+  done
+else
+  skip "no case files found" "tests/cases"
 fi
 
 # ---------------------------------------------------------------- upstream recipes
