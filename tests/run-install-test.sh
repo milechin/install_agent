@@ -158,6 +158,10 @@ printf '%s\n' "$PROMPT" > "$OUT/prompt.txt"
   echo "case=$CASENAME"; echo "pkg=$PKG"; echo "ver=$VER"; echo "prior_ver=$PRIOR_VER"
   echo "headless=$HEADLESS"; echo "started=$(date -Is)"; echo "nslots=$NSLOTS"
   echo "host=$(hostname)"; echo "blinded=$JAIL_BLINDED"
+  # Which OS generation the run happened on. Nothing in a run's record said this, and
+  # /share/pkg.8 vs the module tree in use is the single biggest thing that changes what
+  # "correct" means for an install. Cheap provenance; read it before comparing two runs.
+  echo "distro=$(/usr/local/etc/distro 2>/dev/null || echo unknown)"
   # Carried through so the analyzer can run the smoke test; without these it silently
   # skips section 3's functional check and only compares file structure.
   echo "pull_only=${PULL_ONLY:-0}"

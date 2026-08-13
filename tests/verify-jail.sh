@@ -76,6 +76,19 @@ fi
 # same package, so an unmasked tests/ defeats the blinding entirely.
 check "test harness masked (tests/ empty)" 0    "$(g harness)"
 check "module command available"         function "$(g modulecmd)"
+# The `module` FUNCTION existing is not the same as the module system working. A broken
+# Lmod user cache leaves the function defined while every `module load` dies in a lua
+# traceback -- the agent then spends the run failing to load dependencies for reasons
+# that have nothing to do with the references. Prove a real load succeeds before
+# starting, since this gate is the last chance to catch it cheaply.
+if "${JAIL_ARGS[@]}" /bin/bash -lc 'module load newpkg >/dev/null 2>&1 && [ -n "${SCC_NEWPKG_DIR:-}" ]'; then
+  printf '  ok    %-46s %s\n' "a real module load works (newpkg)" "loaded"; pass=$((pass+1))
+else
+  printf '  FAIL  %-46s %s\n' "a real module load works (newpkg)" "module load newpkg failed"
+  echo "        The module function exists but loading fails. Check for a stale or"
+  echo "        foreign Lmod cache: ls -l ~/.cache/lmod/ ; removing spiderT.* regenerates it."
+  fail=$((fail+1))
+fi
 check "network reachable"                ok    "$(g dns)"
 
 # --- leak check: do the references themselves point at the blinded target? ---

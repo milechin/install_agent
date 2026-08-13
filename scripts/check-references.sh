@@ -123,6 +123,24 @@ SCCSING=/usr/local/bin/scc-singularity
 echo "check-references.sh — read-only validation of the SCC reference files"
 echo "host=$(hostname -s)  NSLOTS=${NSLOTS:-UNSET}"
 
+# An unset module variable used bare inside an assert's eval kills the WHOLE suite:
+# `set -u` makes the unbound expansion fatal, and eval runs in this shell, so the
+# script exits 1 mid-run with no summary and no FAIL line. That happened for real --
+# a corrupt ~/.cache/lmod/spiderT.* made `module load newpkg` fail, and the suite
+# stopped after 50 lines looking like it had simply ended. Silent truncation is the
+# one outcome this script must never produce, so check the preconditions up front.
+for v in SCC_NEWPKG_DIR LMOD_PKG; do
+  if [ -z "${!v:-}" ]; then
+    echo
+    echo "${R}PRECONDITION FAILED${N}: \$$v is unset — a module load failed in preflight."
+    echo "  Everything below would be scored against a broken environment, so stopping."
+    echo "  Common cause: a corrupt Lmod user cache. Inspect ~/.cache/lmod/ and, if the"
+    echo "  spiderT files are the problem, remove them (they regenerate) and re-run:"
+    echo "      module load newpkg     # should print no lua traceback"
+    exit 2
+  fi
+done
+
 # Locate the two reference sets relative to this script, so the check works from anywhere.
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
 GENREF="$REPO/.claude/references"
@@ -183,7 +201,7 @@ assert_fail "SKILL.md routes step 8 to the shipped test examples" "SKILL.md" \
 assert_fail "all 8 doc/ helpers are indexed with what they assert" "testing-and-promotion.md" \
   "for h in compare_dirs compare_files do_files_exist file_type min_file_size open_virtual_gui shell_error string_in_file; do grep -q \"\$h.sh\" '$INSREF/testing-and-promotion.md' || exit 1; done"
 assert_fail "every indexed helper actually ships with newpkg" "testing-and-promotion.md" \
-  "for h in compare_dirs compare_files do_files_exist file_type min_file_size open_virtual_gui shell_error string_in_file; do [ -f \"\${SCC_NEWPKG_DIR}/doc/\$h.sh\" ] || exit 1; done"
+  "for h in compare_dirs compare_files do_files_exist file_type min_file_size open_virtual_gui shell_error string_in_file; do [ -f \"\${SCC_NEWPKG_DIR:-}/doc/\$h.sh\" ] || exit 1; done"
 assert_fail "readme_test.txt described as a template you write, not guidance" "testing-and-promotion.md" \
   "grep -q 'not.* general guidance' '$INSREF/testing-and-promotion.md'"
 assert_fail "testing ref explains the PkgAutoTest pass condition" "testing-and-promotion.md" \
