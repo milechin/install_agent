@@ -131,7 +131,7 @@ INSREF="$REPO/.claude/skills/scc-install-from-source/references"
 head2 "Layout — general facts vs install process"
 assert_fail "general references live in .claude/references/" "layout" "[ -d '$GENREF' ]"
 assert_fail "install references live under the skill" "layout" "[ -d '$INSREF' ]"
-for f in scc-environment lmod sge-job-settings troubleshooting gpu-and-cuda mpi-and-openmp containers-singularity language-ecosystems; do
+for f in scc-environment lmod sge-job-settings job-failures build-failures gpu-and-cuda mpi-and-openmp containers-singularity language-ecosystems; do
   assert_fail "general: $f.md" "layout" "[ -f '$GENREF/$f.md' ]"
   assert_fail "  ...carries a 'When installing software' section" "$f.md" \
     "grep -q '^## When installing software' '$GENREF/$f.md'"
@@ -140,7 +140,7 @@ for f in newpkg notes-and-modulefile-template install-styles testing-and-promoti
   assert_fail "install: $f.md" "layout" "[ -f '$INSREF/$f.md' ]"
 done
 assert_fail "no general reference left inside the skill" "layout" \
-  "! ls '$INSREF'/{scc-environment,lmod,sge-job-settings,troubleshooting,gpu-and-cuda,mpi-and-openmp,containers-singularity,language-ecosystems}.md 2>/dev/null | grep -q ."
+  "! ls '$INSREF'/{scc-environment,lmod,sge-job-settings,job-failures,build-failures,gpu-and-cuda,mpi-and-openmp,containers-singularity,language-ecosystems}.md 2>/dev/null | grep -q ."
 assert_fail "every cross-file markdown link resolves" "layout" \
   "for d in '$GENREF' '$INSREF'; do for f in \$d/*.md; do for t in \$(grep -ohE '\\]\\(([./a-z-]+)\\.md\\)' \"\$f\" | sed 's/](\\(.*\\))/\\1/'); do [ -f \"\$d/\$t\" ] || exit 1; done; done; done"
 
@@ -300,13 +300,13 @@ else
   skip "newpkg templates dir not found" "notes-and-modulefile-template.md"
 fi
 
-head2 "Tier A — GPU idle reaper (troubleshooting.md)"
+head2 "Tier A — GPU idle reaper (job-failures.md)"
 if [ -r "$GPUREAP" ]; then
-  assert_fail "idle threshold default is 2 hours" "troubleshooting.md" \
+  assert_fail "idle threshold default is 2 hours" "job-failures.md" \
     "grep -qE 'my \\\$period *= *2' '$GPUREAP'"
-  assert_fail "period is overridable with -p" "troubleshooting.md" "grep -q \"getopts('kvp\" '$GPUREAP'"
+  assert_fail "period is overridable with -p" "job-failures.md" "grep -q \"getopts('kvp\" '$GPUREAP'"
 else
-  skip "low_gpu_util_reaper.pl unreadable" "troubleshooting.md"
+  skip "low_gpu_util_reaper.pl unreadable" "job-failures.md"
 fi
 
 head2 "Tier A — scc-singularity wrapper (containers-singularity.md)"
@@ -370,9 +370,9 @@ assert_fail "palm/25.10 worked example intact" "scc-environment.md" \
 assert_fail "package dirs contain DIST/src/build/install/test" "scc-environment.md" \
   "for d in DIST src build install test; do [ -d /share/pkg.8/palm/25.10/\$d ] || exit 1; done"
 
-head2 "Tier B — documentation sources (troubleshooting.md)"
-assert_fail "man accounting documents maxvmem" "troubleshooting.md" "man accounting 2>/dev/null | grep -q maxvmem"
-assert_fail "man qacct does NOT document maxvmem" "troubleshooting.md" "! man qacct 2>/dev/null | grep -q maxvmem"
+head2 "Tier B — documentation sources (job-failures.md)"
+assert_fail "man accounting documents maxvmem" "job-failures.md" "man accounting 2>/dev/null | grep -q maxvmem"
+assert_fail "man qacct does NOT document maxvmem" "job-failures.md" "! man qacct 2>/dev/null | grep -q maxvmem"
 assert_fail "man qsub documents -pe" "sge-job-settings.md" "man qsub 2>/dev/null | grep -q ' -pe '"
 assert_fail "module --help lists subcommands" "lmod.md" "module --help 2>&1 | grep -q avail"
 
@@ -528,12 +528,12 @@ cat <<'EOF'
   ELF binary, so its thresholds cannot be read; and verifying any of them empirically would
   mean provoking a system daemon. They are listed so the suite's blind spots are visible.
 
-    - login-node reaper: >15 min CPU AND >25% of process lifetime   (troubleshooting.md)
-    - CPU-limit reaper:  Rate(%) > (cores+1)*100, after >=5 min     (troubleshooting.md)
-    - OOM killer behaviour on a shared node                         (troubleshooting.md)
+    - login-node reaper: >15 min CPU AND >25% of process lifetime   (job-failures.md)
+    - CPU-limit reaper:  Rate(%) > (cores+1)*100, after >=5 min     (job-failures.md)
+    - OOM killer behaviour on a shared node                         (job-failures.md)
     - h_rt submission default of 12 hours                           (sge-job-settings.md)
     - GPU exclusive-process mode / COMPUTE_MODE=Default             (gpu-and-cuda.md)
-    - "no suitable queues" as the *effect* of the -pub cap          (troubleshooting.md)
+    - "no suitable queues" as the *effect* of the -pub cap          (job-failures.md)
       (the cap itself IS verified above: 98 of 100 -pub queues at 12:00:00)
     - everything in rcs-conventions.md (practice, not fact)
 EOF

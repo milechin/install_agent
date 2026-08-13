@@ -30,7 +30,11 @@ test\s+-[ed]\s+/share/pkg\.9	.claude/references/scc-environment.md	there is no p
 echo\s+\$MODULEPATH	.claude/references/lmod.md	MODULEPATH contents; test/hadoop are off the default path
 module\s+--version	.claude/references/lmod.md	Lmod 8.x
 SitePackage\.lua	.claude/references/lmod.md	the four site functions and syslog counter
-module\s+show\s	.claude/references/lmod.md	worked modulefile blocks and the SCC_<PKG>_* set
+# NARROWED: `module show <pkg>/<ver>` is usually a package-specific availability question
+# ("does libxml2/2.9.8 exist, and what does it set?") that no reference can answer -- it
+# fired twice on the gdal rerun as a false positive. Only match a bare `module show` with
+# no argument, which really is asking what the command does.
+module\s+show\s*$	.claude/references/lmod.md	worked modulefile blocks and the SCC_<PKG>_* set
 grep.*SCC_.*_DIR.*modulefile	.claude/references/lmod.md	SCC_<PKG>_* naming: uppercase, hyphens to underscores
 
 # ---- SGE / job settings ---------------------------------------------------------
@@ -65,10 +69,10 @@ grep\s+.*-l.*/share/pkg\.8/\*/\*/notes\.txt	.claude/skills/scc-install-from-sour
 grep\s+.*-l.*/share/pkg\.8/\*/\*/modulefile\.lua	.claude/skills/scc-install-from-source/references/finding-prior-installs.md	how to find precedents by feature
 \bls\s+(-\S+\s+)*/share/pkg\.8/\*	.claude/skills/scc-install-from-source/references/finding-prior-installs.md	how to find prior installs by name
 
-# ---- troubleshooting ------------------------------------------------------------
-low_gpu_util_reaper	.claude/references/troubleshooting.md	GPU idle reaper period is 2 hours
-/usr/local/etc/pr1\.x	.claude/references/troubleshooting.md	reaper thresholds (doc-sourced; binary is unreadable)
-\bqacct\b.*-j	.claude/references/troubleshooting.md	which memory fields to trust; qacct has no record of a running job
+# ---- job failures ---------------------------------------------------------------
+low_gpu_util_reaper	.claude/references/job-failures.md	GPU idle reaper period is 2 hours
+/usr/local/etc/pr1\.x	.claude/references/job-failures.md	reaper thresholds (doc-sourced; binary is unreadable)
+\bqacct\b.*-j	.claude/references/job-failures.md	which memory fields to trust; qacct has no record of a running job
 
 # ---- language ecosystems --------------------------------------------------------
 conda\s+config\s+--show	.claude/references/language-ecosystems.md	--prefix vs --name, envs_dirs, CONDA_ENVS_PATH
@@ -77,3 +81,9 @@ python3?\s+-c\s+.*sysconfig	.claude/references/language-ecosystems.md	where pip 
 
 # ---- containers -----------------------------------------------------------------
 scc-singularity\s+(-h|--help|--scc-preview)	.claude/references/containers-singularity.md	wrapper flags, bind list, forwarded vars
+
+# ---- build failures --------------------------------------------------------------
+# DELIBERATELY ABSENT: no pattern for `ldd`/`readelf` against another package's install.
+# build-failures.md documents the TECHNIQUE, but the question it answers -- "which hdf5
+# was netcdf built against?" -- is package-specific and no reference can state it. The
+# agent running it is doing the documented thing, not wandering.

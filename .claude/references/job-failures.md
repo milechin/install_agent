@@ -1,11 +1,17 @@
-# Troubleshooting a failed build or test
+# Job failures — killed, never started, or out of resources
 
-What this covers: why a job died, and how to prove it rather than guess — the enforcement
-daemons, exit codes, memory accounting, and the job states that never run. **General SCC
-facts**, applicable to any job, not just an install.
+What this covers: why a **job** died, and how to prove it rather than guess — the
+enforcement daemons, exit codes, memory accounting, and the job states that never run.
+**General SCC facts**, applicable to any job, not just an install.
 
 Read this when something was killed, never started, or failed for a reason its own log
 doesn't explain.
+
+**This file is about the scheduler and the node, not about your code.** A compile that
+fails to find a header, a link that cannot resolve a symbol, or a binary that loads the
+wrong `.so` is a *build* failure — see
+[build-failures.md](build-failures.md). Renamed from `troubleshooting.md`
+in 2026-08: the old name promised both and delivered only this half.
 
 ## Enforcement: the process reapers
 

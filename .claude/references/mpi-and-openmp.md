@@ -140,7 +140,7 @@ memory locality. `--map-by numa:span` puts one process per memory controller,
 ## OpenMP thread count
 
 Set `OMP_NUM_THREADS` from `$NSLOTS`, never from the machine's core count — exceeding the
-slot budget gets the job killed ([troubleshooting.md](troubleshooting.md)):
+slot budget gets the job killed ([job-failures.md](job-failures.md)):
 
 ```bash
 export OMP_NUM_THREADS=$NSLOTS
@@ -167,7 +167,7 @@ Task-specific notes for the install workflow — the facts above stand on their 
   `ssh`es to other nodes will fail for users.
 - **Validate placement with `xthi`** after building, rather than assuming the flags took.
 - **Keep every parallelism knob inside `$NSLOTS`** — see
-  [troubleshooting.md](troubleshooting.md).
+  [job-failures.md](job-failures.md).
 - Find precedents with the dependency recipes in
   [finding-prior-installs.md](../skills/scc-install-from-source/references/finding-prior-installs.md).
 

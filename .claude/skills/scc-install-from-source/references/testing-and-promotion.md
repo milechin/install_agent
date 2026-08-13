@@ -157,7 +157,7 @@ A job stuck in **`Eqw`** will never start. For a hand-written `test.qsub` the do
 causes are Windows CRLF line endings, a `cd` into a nonexistent path, and wrong directory
 permissions — `qstat -j <id> | grep error` says which. A test killed with exit **137** points
 at the wall clock, the OOM killer, or the process reaper. Both are diagnosed in
-[troubleshooting.md](../../../references/troubleshooting.md).
+[job-failures.md](../../../references/job-failures.md).
 
 ## PkgAutoTest
 

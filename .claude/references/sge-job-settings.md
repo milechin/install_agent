@@ -5,7 +5,7 @@ how to request resources. **General SCC facts**, applicable to any job.
 
 Related: GPU specifics in [gpu-and-cuda.md](gpu-and-cuda.md); parallel environments and
 process placement in [mpi-and-openmp.md](mpi-and-openmp.md); why a job was killed or never
-ran in [troubleshooting.md](troubleshooting.md).
+ran in [job-failures.md](job-failures.md).
 
 ## The scheduler
 
@@ -101,7 +101,7 @@ behaviour a man page won't tell you:
 | `-l h_rt=hh:mm:ss` | **Submission default is 12 hours**; several corpus builds run longer than that. Distinct from the per-queue cap, below |
 | `-pe omp <N>` | N cores on one node. BU recommends **1–4, 8, 16, 28 or 36** on shared nodes |
 | `-pe mpi_<n>_tasks_per_node <N>` | N slots total, `n` per node — see [mpi-and-openmp.md](mpi-and-openmp.md) |
-| `-l mem_per_core=<size>` | e.g. `8G`; total = cores × this. Size it from evidence, not guesswork ([troubleshooting.md](troubleshooting.md)) |
+| `-l mem_per_core=<size>` | e.g. `8G`; total = cores × this. Size it from evidence, not guesswork ([job-failures.md](job-failures.md)) |
 | `-l gpus=`, `-l gpu_c=`, `-l gpu_type=`, `-l gpu_memory=` | GPU selection — see [gpu-and-cuda.md](gpu-and-cuda.md). Note the complex is really named `gpu_compute_capability`; `gpu_c` is its shortcut |
 | `-l avx` | Only nodes with AVX — the flag that pairs with `detect_simd()` in a modulefile ([lmod.md](lmod.md)) |
 | `-l cpu_arch=<arch>` | Negate with `-l cpu_arch=\!skylake` |
@@ -123,7 +123,7 @@ nodes. Memory per node across the cluster: 64, 128, 192, 256, 512 and 1024 GB co
   `48:00:00`, and **98 of the 100 buy-in `-pub` queues cap at exactly `12:00:00`** (the two
   exceptions sit at `00:01:00`, effectively closed). That `-pub` cap is why a request for more
   than 12 hours can produce *"no suitable queues"*
-  ([troubleshooting.md](troubleshooting.md)).
+  ([job-failures.md](job-failures.md)).
 
 So asking for `-l h_rt=48:00:00` is not automatically safe: it must be under the cap of a
 queue you can actually reach. `qconf -sq <queue>` and `qselect` answer that.
@@ -133,7 +133,7 @@ queue you can actually reach. `qconf -sq <queue>` and `qselect` answer that.
 default-limit job can be killed mid-compile. Request `h_rt` deliberately.
 
 If a request produces *"no suitable queues"* or simply waits forever, see
-[troubleshooting.md](troubleshooting.md) for `qselect` and the queue-matching rules.
+[job-failures.md](job-failures.md) for `qselect` and the queue-matching rules.
 
 ## GPUs
 
@@ -172,20 +172,20 @@ the `sge_o_*` submission context. For a **running** job the submitted script is 
 `qsub -b y` have no script there.
 
 Interpreting `qacct`'s memory fields is genuinely subtle — see
-[troubleshooting.md](troubleshooting.md) before trusting `maxvmem`.
+[job-failures.md](job-failures.md) before trusting `maxvmem`.
 
 ## When installing software
 
 Task-specific notes for the install workflow — the facts above stand on their own.
 
 - **Builds run inside a job, never on a login node** — `SKILL.md` requires it, and
-  [troubleshooting.md](troubleshooting.md) gives the enforcement threshold.
+  [job-failures.md](job-failures.md) gives the enforcement threshold.
 - **`$NSLOTS` is the parallelism budget** for `make -j`, `OMP_NUM_THREADS` and `ctest -j`.
   Exceeding it loses the build.
 - **Request `-l h_rt` deliberately.** The 12-hour submission default has killed multi-hour
   builds in this corpus; check the target queue's cap too.
 - **Size memory from a previous run** rather than requesting a large node speculatively — and
-  read the right `qacct` field ([troubleshooting.md](troubleshooting.md)).
+  read the right `qacct` field ([job-failures.md](job-failures.md)).
 
 ## Ask the tool
 
@@ -206,7 +206,7 @@ Prefer these over anything written here — they are authoritative and never go 
 
 This file documents what those commands *don't* say: which flags matter for an install, the
 12-hour default's consequences, and the enforcement behaviour in
-[troubleshooting.md](troubleshooting.md).
+[job-failures.md](job-failures.md).
 
 ## Verify these facts
 
@@ -231,7 +231,7 @@ one to the user when explaining a scheduler behavior:
 | <https://www.bu.edu/tech/support/research/system-usage/running-jobs/submitting-jobs/> | `qsub` directives, `-pe omp` recommended core counts |
 | <https://www.bu.edu/tech/support/research/system-usage/running-jobs/interactive-jobs/> | `qrsh`, the 12-hour default, GPU request examples |
 | <https://www.bu.edu/tech/support/research/system-usage/running-jobs/resources-jobs/> | `h_rt`, `mem_per_core`, `qgpus`, node memory configurations, networks, `/scratch` retention |
-| <https://www.bu.edu/tech/support/research/system-usage/running-jobs/allocating-memory-for-your-job/> | Memory model and `mem_per_core`. Note it points at `maxvmem`; RCS's own troubleshooting wiki says that field is unreliable — see [troubleshooting.md](troubleshooting.md) |
+| <https://www.bu.edu/tech/support/research/system-usage/running-jobs/allocating-memory-for-your-job/> | Memory model and `mem_per_core`. Note it points at `maxvmem`; RCS's own troubleshooting wiki says that field is unreliable — see [job-failures.md](job-failures.md) |
 | <https://www.bu.edu/tech/support/research/system-usage/running-jobs/tracking-jobs/> | `qstat`, `qdel`, `qhold`, `qrls`, `qacct` |
 | <https://www.bu.edu/tech/support/research/system-usage/running-jobs/batch-script-examples/> | Worked `qsub` scripts |
 | `bu-rcs/SCC-Job-Troubleshooting` wiki → `Queues-and-Nodes`, `SGE-Related` | Queue matching, `qconf` recipes, `acctool`. ⚠️ private — see the `gh` recipe in [finding-prior-installs.md](../skills/scc-install-from-source/references/finding-prior-installs.md) |

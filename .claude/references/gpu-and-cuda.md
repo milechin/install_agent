@@ -43,14 +43,14 @@ a node's total definition regardless of availability.
 RCS's troubleshooting wiki names overly specific requests — a rare model, or several GPUs at
 once — as a recurring reason a job waits, because wait time scales inversely with the number
 of matching nodes. See the queue-matching notes in
-[troubleshooting.md](troubleshooting.md).
+[job-failures.md](job-failures.md).
 
 ## $CUDA_VISIBLE_DEVICES
 
 A job's assigned GPUs are listed in `$CUDA_VISIBLE_DEVICES`.
 
 - **Do not override it manually**, and never touch a GPU outside it. This is actively
-  enforced — see the GPU reapers in [troubleshooting.md](troubleshooting.md).
+  enforced — see the GPU reapers in [job-failures.md](job-failures.md).
 - A modulefile or wrapper should read it rather than enumerating devices itself.
 - `scc-singularity` forwards it into containers automatically.
 

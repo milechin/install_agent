@@ -61,7 +61,7 @@ they read and the tooling that keeps that material honest:
 |------|------|
 | [`.claude/skills/scc-install-from-source/SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) | The 9-step install playbook (research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
 | [`.claude/agents/scc-build.md`](.claude/agents/scc-build.md) | Sub-agent that runs the approved build inside the interactive job and reports back. |
-| [`.claude/references/`](.claude/references/) | Eight **general SCC facts** files — environment, Lmod, SGE, troubleshooting, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral; usable by any skill. |
+| [`.claude/references/`](.claude/references/) | Nine **general SCC facts** files — environment, Lmod, SGE, job failures, build failures, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral; usable by any skill. |
 | [`.claude/skills/scc-install-from-source/references/`](.claude/skills/scc-install-from-source/references/) | Seven **install-process** files — `newpkg`, the templates, install styles, testing/promotion, finding prior installs, upstream recipes (Spack/conda-forge/bioconda), and RCS conventions. |
 | [`scripts/check-references.sh`](scripts/check-references.sh) | Proves the references are **accurate** — 152 read-only assertions (160 with `--net`). |
 | [`tests/`](tests/) | Proves the references are **sufficient** — runs the agent against a real install and scores where it had to go looking. See [`tests/README.md`](tests/README.md). |
@@ -101,7 +101,7 @@ cp    .claude/references/*.md                ~/.claude/references/   # general S
 ```
 
 > **Copy `references/` too.** The general SCC references (environment, Lmod, SGE,
-> troubleshooting, GPU, MPI, containers) live in `.claude/references/` rather than
+> job/build failures, GPU, MPI, containers) live in `.claude/references/` rather than
 > inside the skill, so other skills can use them. The skill's own references —
 > `newpkg`, the templates, testing/promotion — travel with the skill directory.
 > Omitting the shared set leaves cross-file links broken.

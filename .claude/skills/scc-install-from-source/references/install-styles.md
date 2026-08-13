@@ -137,7 +137,7 @@ That leaves exactly one core of headroom, so `-j$NSLOTS` is fine and a hardcoded
 count is a real risk. This applies to every parallelism knob, not just `make -j`:
 `OMP_NUM_THREADS`, `ctest -j`, `./b2 -j`, `./Allwmake -j`. Some build systems take the count
 their own way (`./b2 -j8`, `./Allwmake -q -j 24`, `ctest -j 4`) — each of those needs to fit
-inside the slot budget. Reaper thresholds: [troubleshooting.md](../../../references/troubleshooting.md).
+inside the slot budget. Reaper thresholds: [job-failures.md](../../../references/job-failures.md).
 
 **Long builds need `-l h_rt`.** The default wall clock is 12 hours; `root/6.32.06`
 records "multiple hours" and `openfoam/13` "~1.25 hours" for a single component.

@@ -24,7 +24,7 @@ Three things that look like practice but are mechanically enforced. Treat them a
 - **A GPU not in `$CUDA_VISIBLE_DEVICES` must not be touched**, and requested GPUs left
   idle for 2 hours cause job termination.
 
-Thresholds and sources: [troubleshooting.md](../../../references/troubleshooting.md) and
+Thresholds and sources: [job-failures.md](../../../references/job-failures.md) and
 <https://www.bu.edu/tech/support/research/system-usage/running-jobs/process-reaper/>.
 
 ## Job sizing
@@ -35,7 +35,7 @@ Thresholds and sources: [troubleshooting.md](../../../references/troubleshooting
   <jobID>`'s `maxvmem` is **virtual** memory and is not a reliable measure; prefer
   `ru_maxrss` (kB) when the accounting captured the whole process tree, otherwise `mem`
   (`mem / cpu` ≈ average GB). Details and the caveats:
-  [troubleshooting.md](../../../references/troubleshooting.md).
+  [job-failures.md](../../../references/job-failures.md).
 - **Keep caches off `$HOME`.** pip and conda caches are the documented cause of users
   exhausting their home quota — redirect them to `$TMPDIR` (`CONDA_PKGS_DIRS`,
   `PIP_CACHE_DIR`). Figures: [scc-environment.md](../../../references/scc-environment.md).

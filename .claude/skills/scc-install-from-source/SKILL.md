@@ -194,7 +194,8 @@ directory; `.claude/references/X.md` means the shared general set.
 | `scc-environment.md` | Orienting: OS, `/share` layout, the `.7`/`.8`/`.9` suffix convention, `$TMPDIR`, quotas. |
 | `lmod.md` | Anything module-related: `MODULEPATH`, categories, `SCC_<PKG>_*`, modulefile anatomy, site Lmod functions, compilers. |
 | `sge-job-settings.md` | Reading a job and requesting resources: `NSLOTS`, `PE`, `h_rt`, `qstat`, `qconf`. |
-| `troubleshooting.md` | **Something died.** Reaper thresholds, exit 137, OOM vs reaper, `Eqw`, `qacct` memory fields, quotas. |
+| `job-failures.md` | **The job died.** Reaper thresholds, exit 137, OOM vs reaper, `Eqw`, `qacct` memory fields, quotas. |
+| `build-failures.md` | **The compile or link failed — or linked the wrong thing.** Undefined symbols, missing headers, version floors *and* ceilings, `lib` vs `lib64`, verifying linkage with `readelf`/`ldd`. |
 | `gpu-and-cuda.md` | GPUs are involved — hardware, compute capabilities, `$CUDA_VISIBLE_DEVICES`, exclusive-process mode. |
 | `mpi-and-openmp.md` | MPI or OpenMP — compiler/MPI pairing, PEs, placement, `xthi`. |
 | `containers-singularity.md` | Containers — what `scc-singularity` does, build nodes, def files. |
@@ -236,7 +237,7 @@ answered here, rather than guessing.
    **enforced**: a compute-node reaper terminates jobs that use more processors
    than they were allocated, so overshooting loses the build. Login nodes kill
    any process past 15 minutes of CPU time. Exact thresholds:
-   `.claude/references/troubleshooting.md`.
+   `.claude/references/job-failures.md`.
 3. **Check the wall clock before a long build.** The `qrsh`/`qsub` default is
    **12 hours** (`-l h_rt=hh:mm:ss` to override) and builds in the corpus run
    for hours. If the job may not have enough time left, say so and let the user
@@ -433,7 +434,7 @@ why operating rule 4 forbids deleting it.
 > `.claude/references/mpi-and-openmp.md`, `.claude/references/gpu-and-cuda.md`,
 > `.claude/references/containers-singularity.md`. Arch-flag practice:
 > `references/rcs-conventions.md`. If the build dies unexpectedly:
-> `.claude/references/troubleshooting.md`.
+> `.claude/references/job-failures.md`.
 
 **Build out-of-tree in `build/`; `install/` receives only the finished
 application.** The directories are a contract — `DIST/` the pristine archive,

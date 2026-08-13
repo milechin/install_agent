@@ -208,7 +208,7 @@ not the job's allocation. On a shared compute node a 4-core job would otherwise 
 JVM defaulting to a heap and GC thread count scaled to a 28-core, 256 GB machine — which
 exceeds the job's memory (OOM kill) and its core budget (the CPU-limit reaper terminates
 a job whose `Rate(%)` exceeds `(cores+1)×100` after ≥5 min; see
-[troubleshooting.md](troubleshooting.md)). `get_java_opt()` is the fix: it converts the
+[job-failures.md](job-failures.md)). `get_java_opt()` is the fix: it converts the
 job's share into explicit JVM flags.
 
 From the function's source in `SitePackage.lua`, it returns a string containing:

@@ -10,9 +10,9 @@ installs on the SCC.
 | Path | What it is |
 |------|-----------|
 | `.claude/skills/scc-install-from-source/SKILL.md` | The install playbook (9 steps: research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
-| `.claude/references/` | **Eight general SCC references** — environment, Lmod, SGE, troubleshooting, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral facts usable by any skill; each ends with a `## When installing software` section for install-specific implications. |
+| `.claude/references/` | **Nine general SCC references** — environment, Lmod, SGE, job failures, build failures, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral facts usable by any skill; each ends with a `## When installing software` section for install-specific implications. |
 | `.claude/skills/scc-install-from-source/references/` | **Seven install-process references** — `newpkg`, notes/modulefile templates, install styles, testing/promotion, finding prior installs, `upstream-recipes.md` (deriving dependencies from Spack/conda-forge/bioconda), and `rcs-conventions.md` (staff practice, labeled as convention). |
-| `scripts/check-references.sh` | Read-only validation that the references are **accurate** — 122 assertions. Run after editing a reference. |
+| `scripts/check-references.sh` | Read-only validation that the references are **accurate** — 152 assertions (160 with `--net`). Run after editing a reference. |
 | `tests/` | Framework testing whether the references are **sufficient**: runs the agent against a real install inside a `bwrap` jail (`/share` read-only, target version blinded) and scores the tangents it took. See `tests/README.md`. |
 | `.claude/agents/scc-build.md` | Sub-agent that executes the approved compile inside the interactive job and reports back. |
 | `sandbox/` | A convenient disposable practice tree (gitignored). Practice mode actually prompts for any sandbox path; this one is just a handy default for in-repo testing. |
