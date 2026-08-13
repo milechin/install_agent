@@ -192,17 +192,34 @@ else
   # The `module use` prefix is assembled OUTSIDE the -lc string. A quote inside a
   # ${1:+...} expansion nested in a double-quoted string is a bash parse error, not
   # a quoting subtlety worth working around in place.
-  run_side() { # run_side <modulepath-or-empty> <module-spec>
-    local pre=""
+  # Load the modulefile's own prereq() modules first. A module that declares real
+  # prereqs cannot be loaded bare -- Lmod refuses with "requires at least one
+  # additional module" -- so a naive `module load <pkg>/<ver>` reports
+  # "(module load failed)" and the functional comparison silently comes back empty.
+  # That happened on the guile run, where the sandbox modulefile declared 3 prereqs
+  # and the published one declared none: the two sides were not comparable, and the
+  # output looked like a real difference rather than a harness limitation.
+  prereqs_of() { # prereqs_of <modulefile.lua>
+    [ -f "$1" ] || return 0
+    sed -n 's/^ *prereq(\{0,1\}"\([^"]*\)".*/\1/p' "$1" | tr '\n' ' '
+  }
+  run_side() { # run_side <modulepath-or-empty> <module-spec> <modulefile>
+    local pre="" deps
     [ -n "$1" ] && pre="module use $1;"
+    deps=$(prereqs_of "$3")
     bash -lc "
       $pre
+      ${deps:+module load $deps >/dev/null 2>&1;}
       module load $2 >/dev/null 2>&1 || { echo '(module load failed)'; exit 0; }
       $CC
-    " 2>&1 | sort -u
+    " 2>&1 | sed -e "s#$SB#<ROOT>#g" -e "s#$REAL#<ROOT>#g" | sort -u
   }
-  run_side "$REPO/sandbox/module.8/test" "$PKG/$VER" > "$T/f.sb"
-  run_side ""                            "$PKG/$VER" > "$T/f.real"
+  # Both install roots are rewritten to <ROOT> before diffing. A COMPARE_CMD that
+  # prints paths (guile's %load-path, a plugin dir, a data dir) otherwise differs on
+  # every line by construction -- sandbox vs /share -- and the comparison reports a
+  # total mismatch while the two are in fact identical.
+  run_side "$REPO/sandbox/module.8/test" "$PKG/$VER" "$SB/modulefile.lua" > "$T/f.sb"
+  run_side ""                            "$PKG/$VER" "$REAL/modulefile.lua" > "$T/f.real"
   A "sandbox lines: $(wc -l < "$T/f.sb") · real lines: $(wc -l < "$T/f.real")"
   setdiff sandbox real "$T/f.sb" "$T/f.real"
 fi
