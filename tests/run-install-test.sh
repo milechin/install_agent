@@ -210,6 +210,18 @@ if [ ! -d "$SB/pkg.8/$PKG/$VER" ]; then
   echo
   echo "WARNING: no package tree was created — this run did not get past research."
   echo "         run.meta records aborted=1; do not score it as a completed install."
+elif [ -n "${EXPECT_BIN:-}" ] && [ "${PULL_ONLY:-0}" != 1 ] \
+     && ! find "$SB/pkg.8/$PKG/$VER/install" -name "$EXPECT_BIN" -print -quit 2>/dev/null | grep -q .; then
+  # Scaffolded but never finished. The guile run reached step 7 -- newpkg tree, notes.txt,
+  # a filled-in modulefile, a module.8/test symlink -- and produced no binary at all,
+  # because `claude -p` exited and took the build's process group with it. The tree test
+  # alone called that a completed install.
+  echo "incomplete=1" >> "$OUT/run.meta"
+  echo "incomplete_reason=package tree exists but $EXPECT_BIN was never produced; the build did not finish. exit_rc=$rc reflects how claude exited, not the install" \
+    >> "$OUT/run.meta"
+  echo
+  echo "WARNING: scaffolded but no $EXPECT_BIN was produced — the build did not finish."
+  echo "         run.meta records incomplete=1."
 fi
 
 # Claude writes its transcript to ~/.claude/projects/<slug>/<session>.jsonl, where the

@@ -436,8 +436,23 @@ def analyze(outdir):
                    if cmd_of(u).strip() and buildverb.search(cmd_of(u)))
     repeat_cmds = [(c, n) for c, n in cmds.most_common(5) if n >= 3]
 
-    if not repeated and not repeat_cmds:
-        A("_No repeated first-error or re-issued command pattern._\n")
+    # A stalled build emits NO error text, so both signals above stay silent while the
+    # run loops. The guile case failed identically twice -- a configure that spun without
+    # ever writing config.log -- and 2c reported "no retry loop", which was true as
+    # written and useless as a summary. Count the polling instead: an agent waiting on a
+    # build it cannot see issues sleep/until calls against the log, and a lot of them
+    # means the build was not progressing.
+    pollpat = re.compile(r"\b(until\s+(grep|\[|awk)|sleep\s+\d{2,})\b")
+    polls = sum(1 for u in uses if pollpat.search(cmd_of(u)))
+
+    if not repeated and not repeat_cmds and polls < 6:
+        A("_No repeated first-error, re-issued command, or heavy polling._\n")
+    elif not repeated and not repeat_cmds:
+        A(f"**No repeated error, but {polls} polling/wait calls.** A build that hangs "
+          f"produces no error text, so the two signals above cannot see it. Heavy "
+          f"polling means the agent was waiting on something it could not observe "
+          f"finishing — check whether the build ever progressed, not just whether it "
+          f"failed.\n")
     else:
         if repeated:
             A("**Same error seen 3+ times** — a fix that does not move the first error "
