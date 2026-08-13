@@ -4,6 +4,55 @@ Claude Code **skills and sub-agents** for installing software from source on the
 BU [Shared Computing Cluster (SCC)](https://www.bu.edu/tech/support/research/computing-resources/scc/).
 Audience: RCS staff.
 
+---
+
+## Quick start
+
+Active branch: **`install_software_v2`**.
+
+**Prerequisite: be on a compute node, inside an interactive job.** Builds never run on
+a login node — Claude checks for `$NSLOTS` and stops if it is unset. However you
+normally get one (`qrsh`, a VS Code remote session, or an OnDemand desktop/terminal)
+is fine, as long as the shell you launch Claude from is running on the compute node.
+
+```bash
+# Clone and enter the repo
+git clone -b install_software_v2 https://github.com/bu-rcs/scc-agents.git install_agent
+cd install_agent
+
+# Launch Claude from inside the repo — the skill is picked up automatically
+claude
+```
+
+Then, in the Claude session, ask for a **practice run** so nothing touches the real
+`/share` trees:
+
+```
+/scc-install-from-source
+
+Practice run, please. Install zlib 1.3.1 into a sandbox.
+Use ./sandbox as the sandbox directory.
+```
+
+The words **"practice run"** (or "sandbox" / "dry run") are what flip the skill into
+sandbox mode; it mirrors the production layout under the directory you name and
+substitutes those roots everywhere. Naming the directory up front just saves it from
+asking. Then:
+
+- It proposes **one step at a time** and waits for your approval — answer `approved`
+  or say what to change. It will not run the workflow on its own.
+- It writes only inside the sandbox package directory. Anything outside, including
+  module symlinks, needs its own explicit approval.
+- Nine steps, ending with a test and a promotion you also approve.
+
+For a real install, drop the practice wording and it uses `/share/pkg.8` — read
+[Sandbox (practice) mode](#sandbox-practice-mode--start-here) and the operating rules
+in the skill first.
+
+---
+
+## What is in here
+
 This repo is **not** an application — it is a collection of agent definitions
 that drive software installs into `/share/pkg.8`, plus the reference material
 they read and the tooling that keeps that material honest:
@@ -13,8 +62,8 @@ they read and the tooling that keeps that material honest:
 | [`.claude/skills/scc-install-from-source/SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) | The 9-step install playbook (research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
 | [`.claude/agents/scc-build.md`](.claude/agents/scc-build.md) | Sub-agent that runs the approved build inside the interactive job and reports back. |
 | [`.claude/references/`](.claude/references/) | Eight **general SCC facts** files — environment, Lmod, SGE, troubleshooting, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral; usable by any skill. |
-| [`.claude/skills/scc-install-from-source/references/`](.claude/skills/scc-install-from-source/references/) | Six **install-process** files — `newpkg`, the templates, install styles, testing/promotion, finding prior installs, and RCS conventions. |
-| [`scripts/check-references.sh`](scripts/check-references.sh) | Proves the references are **accurate** — 122 read-only assertions. |
+| [`.claude/skills/scc-install-from-source/references/`](.claude/skills/scc-install-from-source/references/) | Seven **install-process** files — `newpkg`, the templates, install styles, testing/promotion, finding prior installs, upstream recipes (Spack/conda-forge/bioconda), and RCS conventions. |
+| [`scripts/check-references.sh`](scripts/check-references.sh) | Proves the references are **accurate** — 152 read-only assertions (160 with `--net`). |
 | [`tests/`](tests/) | Proves the references are **sufficient** — runs the agent against a real install and scores where it had to go looking. See [`tests/README.md`](tests/README.md). |
 
 ---
@@ -33,7 +82,7 @@ needed. This is the simplest path and what the
 [Sandbox (practice) mode](#sandbox-practice-mode--start-here) section below assumes.
 
 ```bash
-git clone <this-repo-url> install_agent
+git clone -b install_software_v2 https://github.com/bu-rcs/scc-agents.git install_agent
 cd install_agent
 claude        # /scc-install-from-source is already available
 ```
@@ -83,12 +132,17 @@ directory you own and substitutes those roots everywhere, so nothing in
 
 ### 1. Start an interactive job on a compute node
 
-Builds **never** run on a login node. From a login node, request an interactive
-job (this sets `$NSLOTS`, the core count the build uses):
+Builds **never** run on a login node — Claude checks `$NSLOTS` and stops if it is
+unset. Any route to an interactive job works, as long as the shell you launch Claude
+from is the one running on the compute node:
 
 ```bash
 qrsh -P <your-project> -pe omp <cores>     # e.g. -pe omp 4
 ```
+
+or a VS Code remote session, or an OnDemand desktop/terminal, attached to a compute
+node. `$NSLOTS` is the core count the build parallelises against, so request the
+cores you actually want the compile to use.
 
 ### 2. Launch Claude
 
