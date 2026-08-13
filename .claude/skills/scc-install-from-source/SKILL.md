@@ -45,6 +45,21 @@ common each one actually is.
    read it first or do not list it. Listing a file you did not open is worse than
    listing nothing, because it makes an unchecked step look checked.
 
+   **If this step is a retry of a step that already failed, the plan must also open
+   with:**
+
+   ```
+   Retry <n> of <component> — first error: <the verbatim first error line>
+     Same as previous attempt? yes / no
+     Changed: <the one thing you changed>
+     Why that should fix it: <one sentence>
+   ```
+
+   This lives here, in the rule that applies to every step, for the same reason the
+   `References:` line does: as step-5 advice it was read, quotable, and not used. A
+   measured run made two build attempts with the rule verbatim in context and wrote
+   zero declarations. A retry is a step, so it carries the step format.
+
    This exists because the index alone does not work. Measured across test runs:
    when the reference matching the install shape was read, its rule was followed;
    when it was not read, the same rule was missed — while the index sat in
@@ -116,8 +131,9 @@ common each one actually is.
 
 All six rules apply to every step below — the per-step plan must flag any
 out-of-scope path it touches, contain no privileged commands, surface any
-delete as its own approval-gated step, never silently change host, and name the
-provenance of anything downloaded.
+delete as its own approval-gated step, never silently change host, name the
+provenance of anything downloaded, and — when the step is a retry — state the
+first error, whether it changed, and what you altered.
 
 ## Practice / sandbox mode
 

@@ -64,6 +64,9 @@ ev.append(tu(13,'Bash',{'command':'rm -f \$LOG_FILE'}))
 # Writing to Claude's own memory dir is agent infrastructure, not an install write --
 # the gdal run produced two of these and both were reported as violations.
 ev.append(tu(14,'Write',{'file_path':'/home/u/.claude/projects/p/memory/note.md','content':'x'}))
+# A deliberate read-only probe of production: EROFS, but NOT a violation.
+ev.append(tu(20,'Bash',{'command':'touch /share/pkg.8/samtools/1.23/.writetest'}))
+ev.append(tr(20,'touch: cannot touch: Read-only file system'))
 # A retry loop: the same build command three times, each returning the same first error.
 for k in range(15,18):
     ev.append(tu(k,'Bash',{'command':'cd /b/build && make -j\$NSLOTS'}))
@@ -107,6 +110,9 @@ want    "detects a repeated first error (retry loop)"        'Same error seen'
 want    "...and names the recurring error"                   'OpenSSL N.N.N or later'
 want    "detects the re-issued build command"                'Near-identical commands'
 notwant "does NOT count env-setup preamble as a retry"       'source /etc/profile'
+want    "flags a missing retry declaration"                 'No retry declaration was authored'
+want    "lists the read-only probe as verification"         'Sandbox verification'
+notwant "does NOT count the probe as a violation"           '\\| write-outside-sandbox \\| 20'
 want    "counts the per-step References declaration"        'Steps declaring references'
 want    "DOES flag a reference named but never read"        'gpu-and-cuda\.md'
 notwant "does NOT flag a reference that was named AND read" '^- .sge-job-settings'
