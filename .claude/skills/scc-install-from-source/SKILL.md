@@ -372,6 +372,17 @@ module load <dep>/<version>     # must succeed, for the exact version you will u
   build the dependency from source into your own package dir, or ask the owner to
   publish it. Record which you chose in `notes.txt`.
 
+**Verifying a dependency with `module load` is not the same as building with it
+loaded.** Most installs do build with the modules loaded — it is the majority
+practice — but `LD_LIBRARY_PATH` affects every program the build runs, including
+`awk`, `sed` and `make`. A module that ships a library the toolchain itself uses will
+shadow the system copy, and the result can be a build that hangs with no error at all.
+A measured case: loading `gmplib` makes any autoconf `configure` spin forever, because
+`gawk` links `libgmp`. If that happens, use the dependency by explicit path
+(`-I`, `-L`, `PKG_CONFIG_PATH`, `--with-<x>-prefix=`) and keep it off the build's
+`LD_LIBRARY_PATH` — the module still belongs in `prereq` and on the *runtime* path.
+Mechanism, reproduction and diagnostics: `.claude/references/build-failures.md`.
+
 **Read `.claude/references/lmod.md` for this step** — the current measured count of
 unpublished installs, why the `pkg.8` tree carries no stability promise, and the
 commands that recount it. The figures live there and are re-verified there; this

@@ -53,6 +53,49 @@ line the installer used. See [lmod.md](lmod.md) for how modules are named and
 [finding-prior-installs.md](../skills/scc-install-from-source/references/finding-prior-installs.md)
 for searching the corpus.
 
+## A dependency module can break the build *tools*
+
+`LD_LIBRARY_PATH` applies to everything the build runs, not just to what it links.
+A module that ships a library the toolchain itself uses will shadow the system copy
+for `awk`, `sed`, `make` and the shell — and the symptom will look nothing like a
+library problem.
+
+**Worked case, reproduced from a single variable.** `gawk` links `libgmp`. Loading
+`gmplib/6.3.0` puts its `libgmp.so.10` ahead of the system one, and an autoconf
+`configure` then **hangs forever**: it spins re-executing itself through
+`configure.lineno` and never writes `config.log`. No error, no output, full CPU.
+
+```bash
+# reproduces with no modules, no login shell, nothing else:
+LD_LIBRARY_PATH=/share/pkg.8/gmplib/6.3.0/install/lib ./configure   # never finishes
+```
+
+The cruel part: `gawk` still *works*. `gawk 'BEGIN{x=2^53; printf "%d", x+1}'` prints
+the right answer. It fails only in the way autoconf's `LINENO` probe depends on, so
+you get a silent hang instead of a diagnostic.
+
+**Fix: use the dependency by explicit path at build time instead of loading it.**
+
+```bash
+GMP=/share/pkg.8/gmplib/<ver>/install
+CPPFLAGS="-I$GMP/include" LDFLAGS="-L$GMP/lib" \
+PKG_CONFIG_PATH="$GMP/lib/pkgconfig" \
+./configure --with-libgmp-prefix=$GMP
+```
+
+The module still belongs in the modulefile's `prereq` and its lib dir still belongs
+on the *runtime* `LD_LIBRARY_PATH` — this is only about the build environment.
+
+**How to spot the class, not just this instance:** if a build hangs or misbehaves in
+a way that makes no sense, check whether a loaded dependency ships a library the
+toolchain uses.
+
+```bash
+for t in awk gawk sed make m4 perl; do printf '%-6s ' $t; ldd $(command -v $t) 2>/dev/null \
+  | awk '{print $1}' | tr '\n' ' '; echo; done          # what the build tools link
+ls /share/pkg.8/<dep>/<ver>/install/lib*/            # what the module would shadow
+```
+
 ## Version floors *and* ceilings
 
 Deriving dependency versions from upstream is right (see

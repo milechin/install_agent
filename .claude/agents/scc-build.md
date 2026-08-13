@@ -179,6 +179,46 @@ Return a concise structured summary:
 - **Attempt number**, if you were told this is a retry, and — in one line — whether
   the first error is **the same as the previous attempt's** or a new one.
 
+## A build that runs forever producing nothing
+
+Nothing stops a hung build. The Bash tool's timeout applies only to a foreground
+call, the job's `h_rt` is hours away, and a backgrounded build outlives the call that
+started it. A real case burned ~50 minutes across two attempts before anyone noticed,
+and only stopped because a human was watching.
+
+**Do not use a wall-clock timeout.** Legitimate builds here run from seconds to
+hours, so any limit loose enough to be safe is too loose to be useful, and a tight one
+kills real work. Judge *progress*, not elapsed time.
+
+Each stage has a cheap, specific piece of evidence that it started:
+
+| stage | evidence it is alive | if absent |
+|---|---|---|
+| `configure` (autotools) | `config.log` exists and is growing | broken after ~2 min — configure writes it almost immediately |
+| `cmake` | `CMakeCache.txt`, then `CMakeFiles/` | broken after ~2 min |
+| `make` / `ninja` | log growing, or new `.o`/`.lo`/target files | suspect after ~10 min with none |
+| `pip` / `conda` | log growing | suspect after ~10 min with none |
+
+A quiet log alone is **not** enough to call it: some builds are legitimately silent for
+long stretches (bytecode or documentation generation, link steps, `-j1` fallbacks).
+Require *both* no log growth **and** no new files under the build directory.
+
+**When a stage shows no progress: report, do not kill.** Terminating a slow-but-healthy
+build wastes more than it saves, and the caller — which has the plan, the history and
+the user — is better placed to decide. Capture and hand back:
+
+```bash
+ps -o pid,etime,time,%cpu,stat,cmd -p <pid>     # elapsed vs CPU consumed, and state
+ls -lt <build-dir> | head                       # what, if anything, is being written
+wc -c <build-log>                               # then again after 60s
+```
+
+Say plainly: the stage, how long it has run, how much CPU it used, the newest file it
+touched, and that no progress evidence appeared. A stage burning CPU while writing
+nothing is the signature of a hang, not of slowness — see
+`.claude/references/build-failures.md`, where a loaded dependency module shadowing a
+library used by `awk` produces exactly that.
+
 ## Retries — the loop you cannot see
 
 You are invoked fresh each time and cannot remember earlier attempts. The caller can,
