@@ -377,11 +377,18 @@ loaded.** Most installs do build with the modules loaded — it is the majority
 practice — but `LD_LIBRARY_PATH` affects every program the build runs, including
 `awk`, `sed` and `make`. A module that ships a library the toolchain itself uses will
 shadow the system copy, and the result can be a build that hangs with no error at all.
-A measured case: loading `gmplib` makes any autoconf `configure` spin forever, because
-`gawk` links `libgmp`. If that happens, use the dependency by explicit path
+A measured case: `gmplib/6.3.0` on the build's `LD_LIBRARY_PATH` makes an autoconf
+`configure` spin forever, because `gawk` links `libgmp`.
+
+**The fix is the mechanism, not the version.** Use the dependency by explicit path
 (`-I`, `-L`, `PKG_CONFIG_PATH`, `--with-<x>-prefix=`) and keep it off the build's
-`LD_LIBRARY_PATH` — the module still belongs in `prereq` and on the *runtime* path.
-Mechanism, reproduction and diagnostics: `.claude/references/build-failures.md`.
+`LD_LIBRARY_PATH`; the module still belongs in `prereq` and on the *runtime* path.
+Do **not** go looking for another version of the dependency that makes the symptom
+go away — one that "works" may be a `pkg.7` CentOS 7 build, and swapping to it trades
+a visible hang for an invisible cross-OS dependency. Check with
+`readlink -f /share/module.8/*/<dep>/<ver>.lua` before believing a version swap fixed
+anything. Mechanism, reproduction and the worked comparison:
+`.claude/references/build-failures.md`.
 
 **Read `.claude/references/lmod.md` for this step** — the current measured count of
 unpublished installs, why the `pkg.8` tree carries no stability promise, and the

@@ -60,10 +60,34 @@ A module that ships a library the toolchain itself uses will shadow the system c
 for `awk`, `sed`, `make` and the shell — and the symptom will look nothing like a
 library problem.
 
-**Worked case, reproduced from a single variable.** `gawk` links `libgmp`. Loading
-`gmplib/6.3.0` puts its `libgmp.so.10` ahead of the system one, and an autoconf
-`configure` then **hangs forever**: it spins re-executing itself through
-`configure.lineno` and never writes `config.log`. No error, no output, full CPU.
+**The fix, first, because it is general.** Use the dependency by **explicit path** at
+build time rather than putting it on the build's `LD_LIBRARY_PATH`:
+
+```bash
+DEP=/share/pkg.8/<dep>/<ver>/install
+CPPFLAGS="-I$DEP/include" LDFLAGS="-L$DEP/lib" \
+PKG_CONFIG_PATH="$DEP/lib/pkgconfig" \
+./configure --with-<dep>-prefix=$DEP
+```
+
+The module still belongs in the modulefile's `prereq` and its lib dir still belongs
+on the *runtime* `LD_LIBRARY_PATH` — this is only about the build environment.
+
+A minority of installs are built this way: they list dependencies as prerequisites
+and then never run `module load` at all, setting `DEP=<install path>` and passing
+`-I`/`-L`/`--with-<x>-prefix` instead. The notes rarely say why, so the recipe only
+reads as deliberate once you have hit the failure below. Find them:
+
+```bash
+cd /share/pkg.8
+grep -LI 'module load' */*/notes.txt | head        # recipes that load nothing
+grep -lI 'with-lib.*-prefix' */*/notes.txt | head  # ...and pass explicit prefixes
+```
+
+**Worked case, reproduced from a single variable.** `gawk` links `libgmp`. Putting
+**`gmplib/6.3.0`**'s `libgmp.so.10.5.0` ahead of the system copy makes an autoconf
+`configure` **hang forever**: it spins re-executing itself through `configure.lineno`
+and never writes `config.log`. No error, no output, full CPU.
 
 ```bash
 # reproduces with no modules, no login shell, nothing else:
@@ -74,17 +98,25 @@ The cruel part: `gawk` still *works*. `gawk 'BEGIN{x=2^53; printf "%d", x+1}'` p
 the right answer. It fails only in the way autoconf's `LINENO` probe depends on, so
 you get a silent hang instead of a diagnostic.
 
-**Fix: use the dependency by explicit path at build time instead of loading it.**
+**It is the VERSION, not the package — and "the one that works" may be the wrong
+build.** Two `gmplib` modules are published, and they are not interchangeable:
+
+| module | tree | ships | autoconf configure |
+|---|---|---|---|
+| `libraries/gmplib/6.3.0` | `/share/pkg.8` — alma8 | `libgmp.so.10.5.0` | **hangs** |
+| `utilities/gmplib/6.2.1` | `/share/pkg.7` — **CentOS 7** | `libgmp.so.10.4.1` | works |
+
+A bare `module load gmplib` resolves to 6.3.0, the one that hangs. Switching to
+6.2.1 makes the symptom disappear — and silently builds against a CentOS 7 library
+on an alma8 node. **Do not take that trade.** A case study did, documented the
+`pkg.7` caveat, and still ended up with a worse install than production's, which uses
+6.3.0 by explicit path. Fix the mechanism, not the version.
+
+Check what you are about to depend on before treating a version swap as a fix:
 
 ```bash
-GMP=/share/pkg.8/gmplib/<ver>/install
-CPPFLAGS="-I$GMP/include" LDFLAGS="-L$GMP/lib" \
-PKG_CONFIG_PATH="$GMP/lib/pkgconfig" \
-./configure --with-libgmp-prefix=$GMP
+readlink -f /share/module.8/*/<dep>/<ver>.lua    # which tree does this module point at?
 ```
-
-The module still belongs in the modulefile's `prereq` and its lib dir still belongs
-on the *runtime* `LD_LIBRARY_PATH` — this is only about the build environment.
 
 **How to spot the class, not just this instance:** if a build hangs or misbehaves in
 a way that makes no sense, check whether a loaded dependency ships a library the
