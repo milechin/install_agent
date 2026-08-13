@@ -172,3 +172,25 @@ Return a concise structured summary:
 - **Recommended cleanup (if any):** exact `rm`/wipe command you suggest, for the
   caller to get approved — do not run it yourself.
 - **Failures / decisions needed:** exact error and where it stopped, if any.
+- **First error, verbatim:** the *first* compiler/linker error line, not the last
+  and not a summary. Quote it exactly, with the file and line if present. The
+  caller compares this string across attempts to tell a real fix from a reshuffle,
+  so paraphrasing it destroys the only signal that detects a loop.
+- **Attempt number**, if you were told this is a retry, and — in one line — whether
+  the first error is **the same as the previous attempt's** or a new one.
+
+## Retries — the loop you cannot see
+
+You are invoked fresh each time and cannot remember earlier attempts. The caller can,
+so it must be told what would let it notice a loop:
+
+- **Reaching the same first error again means the fix did not work**, whatever else
+  changed. Say so plainly rather than describing the new attempt as progress.
+- **If the caller tells you this is attempt 3 or later on the same component, do not
+  run it.** Report that the loop has not converged, quote the first error and the
+  approaches already tried, and hand the decision back. Three failures on one
+  component is the point at which a human should look, not the point at which to try
+  a fourth variant.
+- Never widen the change to get past a failure — a different version, an extra
+  `-D` flag, a disabled feature — unless that exact change was given to you.
+  Rule 7 covers this, and a retry is exactly when it is most tempting to break.

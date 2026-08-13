@@ -457,8 +457,36 @@ needs to run non-interactively: the module-load lines, the build directory
 configure/cmake/make commands, the install prefix (`$ROOT/install`), and the log
 path (`$ROOT/build/build.log`). It re-verifies the compute node, builds with
 `-j$NSLOTS`, installs **into the package dir only**, applies permissions, and
-returns a structured summary of what landed and any failures. Retry it
-independently if a step needs adjustment.
+returns a structured summary of what landed and any failures.
+
+### Retrying a failed build — say what changed, and count
+
+`scc-build` stops on the first hard failure and never improvises a fix, so re-planning
+is **your** job. It is also invoked fresh each time and remembers nothing, which means
+nothing but you can tell a real fix from another variation on the same idea. A build
+that fails three different ways is progress; a build that fails the same way three
+times is a loop, and from the inside the two look identical.
+
+Before each re-delegation, state:
+
+```
+Retry <n> of <component> — first error: <the verbatim first error line>
+  Same as previous attempt? yes / no
+  Changed: <the one thing you changed>
+  Why that should fix it: <one sentence>
+```
+
+- **If the first error is unchanged from the previous attempt, the fix did not work.**
+  Do not stack another change on top; say so and reconsider the diagnosis.
+- **After three failed attempts on the same component, stop and ask the user.** Report
+  the first error, every approach tried, and what you would try next. Three failures is
+  where a human should look — not where a fourth variant should be tried.
+- **A retry is not a licence to widen scope.** A different upstream version, a disabled
+  feature, or an extra flag is a *new* proposal under operating rules 1 and 6, not part
+  of the retry — including in an unattended run.
+- If the failure is a version floor or ceiling, `lib`/`lib64`, or a link error, read
+  `.claude/references/build-failures.md` before proposing the next attempt. Diagnosing
+  before changing is what keeps attempt 2 from being attempt 1 with noise.
 
 ## Step 6 — Permissions (inside the package dir)
 

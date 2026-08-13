@@ -18,6 +18,7 @@ count as a score, rather than as a worklist, is how you end up "fixing" docs in
 response to an agent asking a perfectly reasonable question.
 """
 import json, os, re, subprocess, sys
+from collections import Counter
 from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
@@ -116,13 +117,29 @@ def analyze(outdir):
     # Fold in sub-agent transcripts. The build step is delegated to scc-build, whose work
     # lands in its own file -- analysing only the main transcript makes the report blind
     # to the step where compiling, installing and cache redirection actually happen.
+    # DEDUPE BY tool_use id. A headless run's transcript IS the --output-format stream,
+    # and that stream already inlines every sub-agent call. Folding the sub-agent files in
+    # blind counted those calls twice: the gdal rerun reported 383 (238 + 145) when the
+    # truth was 238, of which 145 were the sub-agent's. Interactive runs do NOT inline
+    # them, so the fold is still required -- the id check simply makes it idempotent.
+    seen_ids = {u["id"] for u in uses if u.get("id")}
     subs = sorted(outdir.glob("subagent-*.jsonl"))
     for sf in subs:
         su, sr, st = load_events(sf)
+        fresh = [u for u in su if u.get("id") not in seen_ids]
         for u in su:
+            if u.get("id"):
+                seen_ids.add(u["id"])
+        # Mark sub-agent work even when the call came in via the stream, so the
+        # "of which sub-agent" count stays right after deduping.
+        sub_ids = {u["id"] for u in su if u.get("id")}
+        for u in uses:
+            if u.get("id") in sub_ids:
+                u["side"] = True
+        for u in fresh:
             u["i"] += len(uses)
             u["side"] = True
-        uses.extend(su)
+        uses.extend(fresh)
         results.update(sr)
         texts.extend(st)
 
@@ -368,6 +385,78 @@ def analyze(outdir):
         A("\n_Not necessarily dead weight — a container reference is irrelevant to an "
           "autotools build. It only signals a problem if it is never read across cases "
           "that should need it._\n")
+
+    # ---- metric 2c: build-retry loops
+    #
+    # A build that fails three different ways is progress; one that fails the same way
+    # three times is a loop. From inside a run the two look identical, and a loop that
+    # eventually converges leaves no trace in a green report -- the gdal rerun spent ~10
+    # of its 80 minutes here and finished successfully, so nothing flagged it.
+    #
+    # Two signals, both cheap: the same first-error line recurring in tool results, and
+    # near-identical commands re-issued. Neither is a violation on its own; a build
+    # system legitimately reprints an error while a fix lands elsewhere. This section
+    # reports, it does not accuse.
+    A("## 2c. Retry loops\n")
+    errpat = re.compile(r"(?:fatal error|error):\s*(.+?)(?:\\n|$)", re.I)
+
+    def esig(s):
+        """Signature of an error MESSAGE, independent of where it was reported.
+
+        The same failure is quoted with different file paths and line numbers each
+        time it recurs, so the raw line splits into distinct strings and a real loop
+        counts as three separate errors. Strip paths and digits first: the OpenSSL
+        ceiling in the gdal rerun appeared 3 times and was invisible without this.
+        """
+        s = re.sub(r"/\S+", "", s)
+        s = re.sub(r"\d+", "N", s)
+        return " ".join(s.split())[:80]
+
+    firsts = Counter()
+    for r in results.values():
+        m = errpat.search(r or "")
+        if m:
+            sig = esig(m.group(1))
+            if len(sig) > 12:          # ignore stubs like "N" or "see below"
+                firsts[sig] += 1
+    repeated = [(e, n) for e, n in firsts.most_common() if n >= 3]
+
+    # Only BUILD attempts count as retries. An earlier version matched any repeated
+    # command and flagged `module purge` and the `source /etc/profile.d/modules.sh`
+    # preamble that every generated script carries -- benign setup reported as a loop,
+    # which is the false-positive pattern probe-map.tsv's header warns about.
+    buildverb = re.compile(r"\b(make|cmake|configure|meson|ninja|b2|bash \./build|"
+                           r"pip install|conda create|singularity build)\b")
+
+    def norm(c):
+        c = re.sub(r"\s+", " ", c or "").strip()
+        c = re.sub(r"\d+", "N", c)
+        return c[:160]
+    cmds = Counter(norm(cmd_of(u)) for u in uses
+                   if cmd_of(u).strip() and buildverb.search(cmd_of(u)))
+    repeat_cmds = [(c, n) for c, n in cmds.most_common(5) if n >= 3]
+
+    if not repeated and not repeat_cmds:
+        A("_No repeated first-error or re-issued command pattern._\n")
+    else:
+        if repeated:
+            A("**Same error seen 3+ times** — a fix that does not move the first error "
+              "did not work:\n")
+            A("| times | error |")
+            A("|---|---|")
+            for e, n in repeated[:5]:
+                A(f"| {n} | `{e}` |")
+            A("")
+        if repeat_cmds:
+            A("**Near-identical commands re-issued** (digits normalised):\n")
+            A("| times | command |")
+            A("|---|---|")
+            for c, n in repeat_cmds:
+                A(f"| {n} | `{c[:100]}` |")
+            A("")
+        A("SKILL.md step 5 requires each retry to state the first error, whether it is "
+          "unchanged, and the one thing that changed — and to stop after three failed "
+          "attempts on a component. Check those declarations against this table.\n")
 
     A("## 2b. Per-step reference declarations\n")
     decl = []

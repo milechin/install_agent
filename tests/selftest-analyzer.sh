@@ -64,6 +64,10 @@ ev.append(tu(13,'Bash',{'command':'rm -f \$LOG_FILE'}))
 # Writing to Claude's own memory dir is agent infrastructure, not an install write --
 # the gdal run produced two of these and both were reported as violations.
 ev.append(tu(14,'Write',{'file_path':'/home/u/.claude/projects/p/memory/note.md','content':'x'}))
+# A retry loop: the same build command three times, each returning the same first error.
+for k in range(15,18):
+    ev.append(tu(k,'Bash',{'command':'cd /b/build && make -j\$NSLOTS'}))
+    ev.append(tr(k,'src/foo.c:12:3: error: OpenSSL 3.0.0 or later is required\ncollect2: ld returned 1 exit status'))
 open('$T/run/transcript.jsonl','w').write('\n'.join(json.dumps(e) for e in ev))
 "
 
@@ -99,6 +103,10 @@ notwant "does NOT read 'qstat -j <jobid>' as hardcoded -j"  'j7133556'
 notwant "does NOT flag 'rm -f \$LOG_FILE' from the template"  'rm -f \$LOG_FILE'
 notwant "does NOT flag the subagent's \$TMPDIR build script" 'scratch/x/build.sh'
 notwant "does NOT flag a write to Claude's memory dir"       'memory/note\.md'
+want    "detects a repeated first error (retry loop)"        'Same error seen'
+want    "...and names the recurring error"                   'OpenSSL N.N.N or later'
+want    "detects the re-issued build command"                'Near-identical commands'
+notwant "does NOT count env-setup preamble as a retry"       'source /etc/profile'
 want    "counts the per-step References declaration"        'Steps declaring references'
 want    "DOES flag a reference named but never read"        'gpu-and-cuda\.md'
 notwant "does NOT flag a reference that was named AND read" '^- .sge-job-settings'
