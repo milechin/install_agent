@@ -236,7 +236,29 @@ PDIR="$HOME/.claude/projects"
 mapfile -t NEWSESS < <(comm -13 "$OUT/.sessions-before" \
   <(find "$PDIR" -maxdepth 2 -name '*.jsonl' 2>/dev/null | sort))
 TR=""
-if [ "${#NEWSESS[@]}" -gt 0 ]; then
+
+# HEADLESS: do not rank sessions at all. headless-stream.jsonl IS the run -- the verbatim
+# stream of this exact `claude -p` invocation, written by this script, no inference.
+#
+# Session ranking has now failed twice, differently each time. On the anvio run, Claude
+# touched the abandoned attempt's file on exit, so mtime picked the wrong one (fixed by
+# ranking on the last in-file timestamp). On the second headless gdal run, ONE invocation
+# produced five session files; four were gone from disk by the time the run ended, and the
+# survivor the ranking chose held 66 calls and 2 references against the stream's 238 and 7.
+# It would have been scored as the run.
+#
+# The stream needs no ranking, so for headless it is the record. Interactive runs have no
+# stream and keep the timestamp ranking below.
+if [ "$HEADLESS" = 1 ] && [ -s "$OUT/headless-stream.jsonl" ]; then
+  cp "$OUT/headless-stream.jsonl" "$OUT/transcript.jsonl"
+  echo "transcript=headless-stream.jsonl (verbatim stream; sessions not ranked)" >> "$OUT/run.meta"
+  for s in "${NEWSESS[@]}"; do
+    echo "session_seen=$(basename "$s")" >> "$OUT/run.meta"
+  done
+  TR_SKIP=1
+fi
+TR_SKIP=${TR_SKIP:-0}
+if [ "$TR_SKIP" != 1 ] && [ "${#NEWSESS[@]}" -gt 0 ]; then
   TR=$(python3 - "${NEWSESS[@]}" <<'PY'
 import json, sys
 best, best_ts = None, ""
@@ -265,7 +287,7 @@ PY
     done
   fi
 fi
-if [ -z "$TR" ]; then
+if [ -z "$TR" ] && [ "$TR_SKIP" != 1 ]; then
   # Fallback: no new file (e.g. a resumed session). Use the corrected slug and take the
   # newest file that is not the operator's current session, if that can be determined.
   SLUG=$(echo "$REPO" | sed 's#[/_]#-#g')
@@ -277,28 +299,39 @@ rm -f "$OUT/.sessions-before"
 if [ -n "$TR" ]; then
   cp "$TR" "$OUT/transcript.jsonl"
   echo "transcript=$(basename "$TR")" >> "$OUT/run.meta"
-
-  # Sub-agent work lives in a SEPARATE file: <session>/subagents/agent-*.jsonl. The
-  # scc-build sub-agent is where the build actually happens, so without these the
-  # captured record silently omits the most important step. This is not hypothetical:
-  # every trap check run against the main transcript alone was blind to the build, and
-  # reported anvio as failing the cache-redirect rule when the sub-agent had applied it
-  # correctly in a script it wrote.
-  SUBDIR="${TR%.jsonl}/subagents"
-  if [ -d "$SUBDIR" ]; then
-    n=0
-    for s in "$SUBDIR"/*.jsonl; do
-      [ -e "$s" ] || continue
-      cp "$s" "$OUT/subagent-$(basename "$s")"
-      echo "subagent_transcript=$(basename "$s")" >> "$OUT/run.meta"
-      n=$((n+1))
-    done
-    [ "$n" -gt 0 ] && echo "note: captured $n sub-agent transcript(s) alongside the main one."
-  fi
+elif [ "$TR_SKIP" = 1 ]; then
+  : # headless: transcript.jsonl is already the stream, and run.meta already says so
 else
   echo "WARN: no transcript found under $PDIR -- analysis will be limited." >&2
   echo "transcript=NONE" >> "$OUT/run.meta"
 fi
+
+# Sub-agent capture, DELIBERATELY INDEPENDENT of which main transcript was chosen.
+#
+# Sub-agent work lives in <session>/subagents/agent-*.jsonl, and the scc-build sub-agent
+# is where the build actually happens -- so losing these silently omits the most important
+# step. Tying the lookup to $TR made that a single point of failure: on the second headless
+# gdal run the 9 sub-agent transcripts sat under a session the ranking did not pick, so
+# every one was dropped while the run looked fully captured.
+#
+# Search every session directory for sub-agent files newer than this run's prompt.txt
+# instead. That is true regardless of how the main transcript was resolved, and it also
+# catches sub-agents spawned from a session that was later renamed or removed.
+n=0
+while IFS= read -r s; do
+  [ -e "$s" ] || continue
+  cp "$s" "$OUT/subagent-$(basename "$s")"
+  echo "subagent_transcript=$(basename "$s") (from $(basename "$(dirname "$(dirname "$s")")"))" \
+    >> "$OUT/run.meta"
+  n=$((n+1))
+done < <(find "$PDIR" -mindepth 3 -path '*/subagents/agent-*.jsonl' \
+           -newer "$OUT/prompt.txt" 2>/dev/null | sort)
+if [ "$n" -gt 0 ]; then
+  echo "note: captured $n sub-agent transcript(s)."
+else
+  echo "note: no sub-agent transcripts found for this run."
+fi
+echo "subagent_count=$n" >> "$OUT/run.meta"
 
 echo
 echo "== run complete (rc=$rc). Analyze with:"
