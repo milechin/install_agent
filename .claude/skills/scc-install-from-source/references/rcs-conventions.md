@@ -15,10 +15,10 @@ deletes need approval — are **not** here. They live in `SKILL.md` and are mand
 
 Three things that look like practice but are mechanically enforced. Treat them as hard:
 
-- **Parallelism must not exceed `$NSLOTS`.** A compute-node reaper terminates jobs whose
-  integrated CPU rate passes `(cores + 1) × 100%` after the first 5 minutes.
-  `make -j$NSLOTS` is a requirement, not politeness — and note the one core of headroom is
-  all you get.
+- **Parallelism must not exceed `$NSLOTS`.** A compute-node reaper terminates jobs that
+  overshoot their core budget, so `make -j$NSLOTS` is a requirement, not politeness. The
+  exact threshold and the grace period are in
+  [job-failures.md](../../../references/job-failures.md).
 - **Builds on login nodes get killed** once they exceed 15 minutes of CPU time *and* 25% of
   their lifetime.
 - **A GPU not in `$CUDA_VISIBLE_DEVICES` must not be touched**, and requested GPUs left

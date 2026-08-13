@@ -131,10 +131,11 @@ all three exported.
 (`make -j 1`). Both notes describe the failure as intermittent rather than deterministic,
 which is what makes it easy to misread as an unrelated build error.
 
-**Do not exceed `$NSLOTS`.** A reaper on the compute nodes terminates any job whose
-integrated CPU rate passes `(cores + 1) × 100%` — the build is lost, not merely slowed.
-That leaves exactly one core of headroom, so `-j$NSLOTS` is fine and a hardcoded larger
-count is a real risk. This applies to every parallelism knob, not just `make -j`:
+**Do not exceed `$NSLOTS`.** A reaper on the compute nodes terminates any job that
+overshoots its core budget — the build is lost, not merely slowed — and the headroom it
+allows is far too small to absorb a hardcoded count. So `-j$NSLOTS` is fine and a
+hardcoded larger one is a real risk. Threshold and grace period:
+[job-failures.md](../../../references/job-failures.md). This applies to every parallelism knob, not just `make -j`:
 `OMP_NUM_THREADS`, `ctest -j`, `./b2 -j`, `./Allwmake -j`. Some build systems take the count
 their own way (`./b2 -j8`, `./Allwmake -q -j 24`, `ctest -j 4`) — each of those needs to fit
 inside the slot budget. Reaper thresholds: [job-failures.md](../../../references/job-failures.md).

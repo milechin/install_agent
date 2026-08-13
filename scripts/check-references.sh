@@ -462,6 +462,23 @@ fi
 # Citing specific installs is otherwise encouraged: worked examples are the evidence
 # behind a claim. The rule is narrow -- do not name a package that is a current case;
 # teach the search that finds it instead.
+# ---------------------------------------------------------------- duplication
+# A measured quantity restated in two files drifts: only one of them gets re-verified.
+# lmod.md's "installed is not the same as available" count was copied into SKILL.md,
+# and SKILL.md is the file the agent always reads -- so lmod.md was never opened, was
+# cited from memory in three step plans, and would have gone stale unnoticed.
+#
+# Rule: SKILL.md carries the imperative, the reference carries the number. The reaper
+# threshold is the deliberate exception -- scc-build.md restates it because the
+# sub-agent runs the build with no reference context (asserted separately above).
+head2 "duplication — measured figures live in exactly one file"
+assert_fail "SKILL.md does not restate the unpublished-install count" "SKILL.md" \
+  "! grep -qE '[0-9]+ of [0-9]+ (version|installed)' '$SKILLMD'"
+assert_fail "lmod.md still carries that count" "lmod.md" \
+  "grep -qE '[0-9]+ of [0-9]+' '$GENREF/lmod.md'"
+assert_fail "reaper formula only in job-failures.md and scc-build.md" "job-failures.md" \
+  "[ \$(grep -rl 'cores *+ *1' '$GENREF' '$INSREF' '$SKILLMD' '$AGENTMD' | wc -l) -eq 2 ]"
+
 head2 "test-case leakage — references must not name a case's pkg/version"
 if compgen -G "$REPO/tests/cases/*.env" >/dev/null 2>&1; then
   for cf in "$REPO"/tests/cases/*.env; do

@@ -164,8 +164,8 @@ the historical record. Canonical worked example: `/share/pkg.8/palm/25.10/`
 
 **Prefer prior versions that were actually published.** Run `module avail <pkg>`
 and weight those versions first: a published install was finished and promoted,
-while an unpublished tree may be mid-install, abandoned, retired, or internal
-(95 of 559 version dirs are unpublished). A recipe copied out of an abandoned
+while an unpublished tree may be mid-install, abandoned, retired, or internal —
+a substantial minority of them are. A recipe copied out of an abandoned
 install fails *silently* — it looks identical to a working one. If an
 unpublished note is all you have, use it, but corroborate before adopting it and
 record the source in your own `notes.txt`. Recipes:
@@ -360,22 +360,22 @@ module avail <dep>              # what versions are actually published?
 module load <dep>/<version>     # must succeed, for the exact version you will use
 ```
 
-- **A directory under `/share/pkg.8` is not a module.** 95 of 559 installed
-  version dirs have no published modulefile (~18%) — mid-install, abandoned,
-  retired, or internal builds. Finding `/share/pkg.8/<dep>/<ver>/` and concluding
-  the dependency is available is a mistake that surfaces later as a broken module
-  for users, not as a build failure for you.
+- **A directory under `/share/pkg.8` is not a module**, and `/share/module.8/test`
+  does not count either. A sizeable share of installed version dirs have no
+  published modulefile, and one staged only under `test` is off the default
+  `MODULEPATH`. Either way the dependency is unavailable to users, which surfaces
+  as a broken module for them rather than a build failure for you.
 - **Never substitute a `/share/pkg.8/...` path for an unavailable module** — do not
   point `-I`, `-L`, `LD_LIBRARY_PATH`, or a `-DXXX_ROOT=` at another package's
-  install tree because its module will not load. That tree carries no stability
-  promise and can be moved or removed without notice.
-- **`/share/module.8/test` does not count.** It is off the default `MODULEPATH`, so
-  a dependency staged there is not available to users.
+  install tree because its module will not load.
 - If the version you need is unpublished, the choices are: use a published version,
   build the dependency from source into your own package dir, or ask the owner to
   publish it. Record which you chose in `notes.txt`.
 
-Details and the measurement: `.claude/references/lmod.md`.
+**Read `.claude/references/lmod.md` for this step** — the current measured count of
+unpublished installs, why the `pkg.8` tree carries no stability promise, and the
+commands that recount it. The figures live there and are re-verified there; this
+step deliberately does not restate them, so the two cannot drift apart.
 
 ## Step 4 — Download & unpack (writes inside the package dir)
 
