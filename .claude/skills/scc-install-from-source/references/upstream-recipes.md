@@ -59,6 +59,36 @@ curl -sfL https://raw.githubusercontent.com/bioconda/bioconda-recipes/master/rec
 Package names are lowercase in all three. A 404 from all of them means no recipe
 exists — fall back to the project's own build documentation, and say so.
 
+### Prove the fetch worked before believing the search
+
+A grep over a recipe that was never downloaded returns nothing, and nothing looks
+exactly like "this package has no such dependency". That is the failure mode of this
+whole section: it does not error, it silently answers "no".
+
+It has already happened here. A case study ran
+
+```bash
+grep -nE 'muparser|proj|geos|libxml2|...' gdal-conda.yaml 2>/dev/null | head; curl -sfL -o gdal-conda.yaml https://...
+```
+
+— grepping the file **before** the `curl` that creates it, with stderr discarded. The
+search returned empty, the agent read that as "not a dependency", and the missing
+dependency stayed missing. The right source was consulted and the check was still a
+no-op.
+
+So: download, **check the file is non-empty**, then search it.
+
+```bash
+curl -sfL --max-time 30 -o recipe.yaml "$URL" || { echo "FETCH FAILED: $URL"; }
+[ -s recipe.yaml ] && wc -l recipe.yaml || echo "EMPTY — do not treat a grep of this as evidence"
+grep -nE 'depends|requirements' -A20 recipe.yaml
+```
+
+`curl -f` is what makes a 404 a non-zero exit instead of a file containing the words
+"404: Not Found". And do not send the error to `/dev/null` — the error *is* the finding.
+An empty result from a recipe you never read tells you nothing; only an empty result
+from a recipe you did read is evidence.
+
 ## Reading a Spack recipe
 
 The `when=` clause is what makes Spack answer a *version-specific* question, which is

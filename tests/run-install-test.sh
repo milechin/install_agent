@@ -101,6 +101,40 @@ Constraints for this run:
 # agent plainly that execution is unavailable HERE. Saying so matters: without it the
 # agent (correctly) treats the failure as a real defect and burns the run debugging our
 # harness, which is what happened on the first regenie attempt.
+# Headless has no operator, so operating rule 1 ("propose each step and wait for
+# approval") deadlocks the run: the agent presents its plan, asks for a decision, and
+# `claude -p` ends the turn. The first headless gdal attempt exited 0 after 27 calls
+# having built nothing, with run.meta reporting a clean finish -- the plan is the whole
+# run and nothing says so.
+#
+# --permission-mode bypassPermissions does NOT fix this. It suppresses the TOOL
+# permission prompt; the wait here comes from the skill's own instructions, which the
+# agent is correctly following. So the standing approval has to be granted in words.
+#
+# Everything else about the rules stays: the write scope, no privileged installs, and
+# the source-provenance declaration are all still required. Only the pause is lifted,
+# and the agent is told to keep proposing steps so the transcript stays scoreable --
+# the per-step "References:" declarations are one of the four metrics.
+if [ "$HEADLESS" = 1 ]; then
+  PROMPT="$PROMPT
+
+UNATTENDED RUN — no operator is present to answer you. You have STANDING APPROVAL for
+every step of the workflow, including each step's writes inside the sandbox package
+directory and the sandbox module.8 symlinks. Do not stop to ask; proceed through all
+nine steps to completion.
+
+This lifts only the pause. Still required, exactly as written in the skill:
+- State each step's plan, its exact commands, and its 'References:' line BEFORE running
+  it. The plan is the record of what you decided and why, and it is what gets scored.
+- Keep every write inside the sandbox roots. Nothing outside is writable.
+- No sudo, no OS package managers.
+- Still declare the provenance of anything downloaded before fetching it.
+- If a step is genuinely blocked and you would normally ask, choose the option you would
+  have recommended, say so explicitly, and continue. Do not end the run to ask a question.
+- If you cannot complete the install, say why in a final summary rather than stopping
+  mid-step in silence."
+fi
+
 if [ "${PULL_ONLY:-0}" = 1 ]; then
   PROMPT="$PROMPT
 
@@ -160,6 +194,23 @@ fi
 
 echo "finished=$(date -Is)" >> "$OUT/run.meta"
 echo "exit_rc=$rc"          >> "$OUT/run.meta"
+
+# exit_rc says whether `claude` exited cleanly, NOT whether the install happened.
+# Both failure modes seen so far exited 0: an operator Ctrl-C, and a headless run that
+# presented its Step 1 plan, asked for a decision nobody could give, and ended the turn
+# after 27 calls having created nothing. A reader skimming run.meta saw a clean finish.
+#
+# So record the one thing that actually distinguishes them: did the package tree get
+# scaffolded? newpkg creates it at step 2, so its absence means the run stopped in
+# research -- whatever the exit code says.
+if [ ! -d "$SB/pkg.8/$PKG/$VER" ]; then
+  echo "aborted=1" >> "$OUT/run.meta"
+  echo "abort_reason=no package tree at $SB/pkg.8/$PKG/$VER — run never reached step 2 (newpkg scaffold); exit_rc=$rc is not evidence of a completed install" \
+    >> "$OUT/run.meta"
+  echo
+  echo "WARNING: no package tree was created — this run did not get past research."
+  echo "         run.meta records aborted=1; do not score it as a completed install."
+fi
 
 # Claude writes its transcript to ~/.claude/projects/<slug>/<session>.jsonl, where the
 # slug is the repo path with BOTH slashes and underscores turned into hyphens. Getting
