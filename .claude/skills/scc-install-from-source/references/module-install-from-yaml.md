@@ -103,9 +103,12 @@ _Git clone_ (when `source_url` contains "git clone"):
 ```bash
 cd $SRC_DIR
 git clone <repo_url> .
+git fetch --tags
 git checkout <tag>
 ```
 
+Before cloning, verify the tag exists on the remote: `git ls-remote --tags <repo_url> | grep <tag>`.
+If the tag is missing, it must be created and pushed by the repo owner before the install can proceed.
 For git clone there is no tarball to keep in DIST/ — note this in notes.txt.
 
 **Step 6 — Navigate to source directory**
