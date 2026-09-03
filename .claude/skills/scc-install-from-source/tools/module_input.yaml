@@ -1,7 +1,67 @@
-module_name:       "samtools"
-version:           "1.23"
-category:          "bioinformatics"
-short_description: "Tools for manipulating next-generation sequencing data"
-prereqs:           ""
-url:               "https://www.htslib.org/"
-keywords:          "alma8, bioinformatics, samtools, sequencing, bam, sam"
+# ============================================================
+# SCC Module Installation Input File
+# Fill in all fields below, then provide this file to Claude
+# to install the module following the standard guide.
+# See references/module-install-from-yaml.md for field docs.
+# ============================================================
+
+# --- Module Identity ---
+module_name:        "samtools"
+version:            "1.23"
+category:           "bioinformatics"
+short_description:  "Tools for manipulating next-generation sequencing data"
+url:                "https://www.htslib.org/"
+keywords:           "alma8, bioinformatics, samtools, sequencing, bam, sam"
+
+# --- Prerequisites ---
+# Space-separated list of mod/ver to load before building.
+# Leave empty ("") if none.
+prereqs:            ""
+
+# --- Source ---
+# source_url: the URL to wget, or "https://... (git clone, tag vX.Y.Z)" for git
+# tarball:    filename downloaded into DIST/. Use "n/a" for git clone.
+# source_dir: subdirectory created inside src/ after extract. Use "n/a" if flat.
+# extract_cmd: tar flags (e.g. "xjf", "xzf"). Use "n/a" for git clone.
+source_url:         "https://github.com/samtools/samtools/releases/download/1.23/samtools-1.23.tar.bz2"
+tarball:            "samtools-1.23.tar.bz2"
+source_dir:         "samtools-1.23"
+extract_cmd:        "xjf"
+
+# --- Build ---
+# configure_flags: extra flags for ./configure (do not include --prefix).
+# Use "n/a" if not an autotools build.
+configure_flags:    "--without-curses"
+
+# --- Runtime ---
+# extra_lib_paths: additional LD_LIBRARY_PATH entries in the modulefile.
+# Space-separated absolute paths. Leave empty ("") if none.
+extra_lib_paths:    ""
+
+# --- Install extras ---
+# extra_share_dirs: source subdirs to copy into $INSTALL_DIR/share/.
+# Space-separated names (e.g. "misc examples"). Leave empty ("") if none.
+extra_share_dirs:   ""
+
+# --- Verification ---
+# Command to run after install to confirm the binary works.
+verify_cmd:         "samtools --version"
+
+# --- Environment variables to expose in modulefile ---
+# yes = activate the setenv/prepend_path line; no = comment it out
+expose_bin:         "yes"
+expose_lib:         "no"
+expose_include:     "no"
+expose_data:        "no"
+expose_examples:    "no"
+expose_license:     "no"
+
+# --- Test ---
+# reference_test_dir: copy test files from this prior install's test/ directory.
+# Leave empty ("") to write test.qsub from scratch.
+reference_test_dir: ""
+
+# --- Publishing ---
+# module8_category: the /share/module.8/<category>/ directory for the symlink.
+# Usually same as category, but use the real path when category is rcstools/test.
+module8_category:   "bioinformatics"
