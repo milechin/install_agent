@@ -326,6 +326,12 @@ run it yourself and answer each prompt. Only feed it non-interactively
 value is valid — invalid category/version re-prompt, and piped values overwrite
 the pre-filled desc/url/keywords.
 
+For repeated or scripted installs, the `module_input.yaml` + `run_newpkg.sh`
+pattern (documented in `references/newpkg.md` — *Scripted non-interactive newpkg*
+section) is more robust: it validates inputs before feeding them and avoids
+prompt-misalignment on re-prompts. Always pass the yaml file as an absolute
+path — the script `cd`s to `/share/pkg.8` before parsing.
+
 The resulting `/share/pkg.8/<pkg>/<version>/` — `DIST/` `src/` `build/`
 `install/` `test/` plus `notes.txt` and `modulefile.lua` — is **your writable
 scope**. What each directory is for: `.claude/references/scc-environment.md`.
