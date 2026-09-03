@@ -224,10 +224,10 @@ cd /share/pkg.8    # newpkg bakes $PWD into the generated paths
    ```
 
 2. **`rcstools` is not an accepted category.** The 12-item category list does
-   not include `rcstools` or `test`. For RCS internal tools published under
-   `/share/module.8/rcstools/`, use `utilities` as the newpkg category, then
-   correct the `whatis("Categories: ...")` line in the generated `modulefile.lua`
-   to `rcstools` before publishing. See also: `rcs-conventions.md`.
+   not include `rcstools` or `test`. `run_newpkg.sh` handles this automatically:
+   it detects a non-permitted category, scaffolds with `utilities`, then patches
+   `whatis("Categories: ...")` back to the real value in the generated
+   `modulefile.lua`. No manual fix needed. See also: `rcs-conventions.md`.
 
 Verify the piped feed succeeded by confirming the directory was created:
 
