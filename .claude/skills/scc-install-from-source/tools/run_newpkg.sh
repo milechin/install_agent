@@ -38,7 +38,7 @@ cd /share/pkg.8    # newpkg bakes $PWD into the generated paths
 if [ "$NEWPKG_CATEGORY" != "$CATEGORY" ]; then
     MODULEFILE="/share/pkg.8/${PKG}/${VER}/modulefile.lua"
     if [ -f "$MODULEFILE" ]; then
-        sed -i "s/whatis(\"Categories: ${NEWPKG_CATEGORY}\")/whatis(\"Categories: ${CATEGORY}\")/" "$MODULEFILE"
+        sed -i "s/whatis(\"Categories:[[:space:]]*${NEWPKG_CATEGORY}\")/whatis(\"Categories:   ${CATEGORY}\")/" "$MODULEFILE"
         echo "Patched modulefile: Categories set to '$CATEGORY'."
     else
         echo "Warning: modulefile not found at $MODULEFILE — patch it manually."
