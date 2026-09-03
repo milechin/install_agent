@@ -183,7 +183,7 @@ silently misaligns every subsequent answer. A more robust pattern uses a
 structured YAML file and a driver script that validates inputs before feeding
 them:
 
-**`module_input.yaml`** (fill one per install):
+**`module_input.yaml`** (template at `tools/module_input.yaml` — copy and fill one per install):
 
 ```yaml
 module_name:       "samtools"
@@ -195,7 +195,7 @@ url:               "https://www.htslib.org/"
 keywords:          "alma8, bioinformatics, samtools, sequencing, bam, sam"
 ```
 
-**`run_newpkg.sh`** (shared driver — kept under version control):
+**`run_newpkg.sh`** (shared driver at `tools/run_newpkg.sh` — kept under version control):
 
 ```bash
 #!/bin/bash -l

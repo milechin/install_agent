@@ -1,0 +1,7 @@
+module_name:       "samtools"
+version:           "1.23"
+category:          "bioinformatics"
+short_description: "Tools for manipulating next-generation sequencing data"
+prereqs:           ""
+url:               "https://www.htslib.org/"
+keywords:          "alma8, bioinformatics, samtools, sequencing, bam, sam"
