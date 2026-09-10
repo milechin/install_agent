@@ -17,6 +17,12 @@ installs on the SCC.
 | `.claude/agents/scc-build.md` | Sub-agent that executes the approved compile inside the interactive job and reports back. |
 | `sandbox/` | A convenient disposable practice tree (gitignored). Practice mode actually prompts for any sandbox path; this one is just a handy default for in-repo testing. |
 
+
+> **Related repo:** the Singularity-based agent sandbox that was prototyped here now
+> lives at <https://github.com/milechin/scc-agent-sandbox>. It jails an agent in a
+> container with one package version blinded, and is agent-agnostic — the harness in
+> `tests/` (bwrap-based, specific to this skill) is the one that stayed.
+
 ## Environment facts (the SCC)
 
 > Condensed. Full detail, with verification commands, lives in
