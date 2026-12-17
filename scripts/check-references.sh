@@ -176,8 +176,8 @@ assert_fail "SKILL.md does not contradict the notes.txt path convention" "SKILL.
   "! grep -q 'Use absolute .*paths in .notes.txt' '$SKILLMD'"
 assert_fail "SKILL.md requires dependency modules to resolve via module avail/load" "SKILL.md" \
   "grep -q 'is not a module' '$SKILLMD' && grep -q 'module avail <dep>' '$SKILLMD'"
-assert_fail "wiki.md indexes the Lmod tree page, which carries installed-is-not-available" "wiki.md" \
-  "grep -q 'Lmod-and-the-SCC-Module-Tree' '$GENREF/wiki.md' && grep -q 'Lmod-and-the-SCC-Module-Tree' '$GENREF/lmod.md'"
+assert_fail "wiki.md explains the generated index" "wiki.md" \
+  "grep -q 'wiki-index.md' '$GENREF/wiki.md' && grep -q 'index --check' '$GENREF/wiki.md'"
 assert_fail "the published/unpublished recipe is case-insensitive" "finding-prior-installs.md" \
   "grep -q 'ipath' '$INSREF/finding-prior-installs.md'"
 assert_fail "SKILL.md rule 5 forbids leaving the node without approval" "SKILL.md" \
@@ -188,8 +188,8 @@ assert_fail "containers ref documents the image cache redirect" "containers-sing
   "grep -q 'SINGULARITY_CACHEDIR' '$REPO/.claude/references/containers-singularity.md'"
 assert_fail "containers ref names the build nodes and says builds there have no NSLOTS" "containers-singularity.md" \
   "grep -q 'scc-i01' '$GENREF/containers-singularity.md' && grep -q 'NSLOTS. is unset' '$GENREF/containers-singularity.md'"
-assert_fail "scc-environment.md points to the wiki for the module trees" "scc-environment.md" \
-  "grep -q 'Lmod-and-the-SCC-Module-Tree' '$GENREF/scc-environment.md'"
+assert_fail "scc-environment.md sends the reader to the wiki for the module trees" "scc-environment.md" \
+  "grep -q 'wiki.md' '$GENREF/scc-environment.md'"
 assert_fail "the three package roots are pkg, pkg.7, pkg.8" "scc-environment.md" \
   "[ -d /share/pkg ] && [ -d /share/pkg.7 ] && [ -d /share/pkg.8 ]"
 assert_fail "SKILL.md routes step 8 to the shipped test examples" "SKILL.md" \
@@ -359,18 +359,22 @@ else
   skip "qconf not available" "sge-job-settings.md"
 fi
 
-head2 "Wiki pointers (wiki.md and the references that cite the wiki)"
+head2 "Wiki pointers (the references name no wiki page or section)"
 WIKI="${WIKI_DIR:-/projectnb/dvm-rcs/projects/git/software_installation.wiki}"
 if [ -d "$WIKI/.git" ]; then
-  assert_fail "every page named in wiki.md exists in the wiki clone" "wiki.md" \
-    "grep -o '\`[A-Za-z:()\".-]*\.md\`' '$GENREF/wiki.md' | tr -d '\`' | while read -r f; do [ -f \"$WIKI/\$f\" ] || { echo missing: \$f >&2; exit 1; }; done"
-  assert_fail "the wiki pages the references rely on carry the sections they cite" "wiki.md" \
-    "grep -q '^## Troubleshooting builds' '$WIKI/Building-Software-With-CMake.md' && grep -q '^## Troubleshooting builds' \"$WIKI/Building-Software-With-Gnu-\\\"configure\\\".md\" && grep -q '^## Installed does not mean available' '$WIKI/Lmod-and-the-SCC-Module-Tree.md' && grep -q '^### Step 1' '$WIKI/Writing-Software-Tests.md'"
+  assert_fail "the wiki index matches the clone (scripts/wiki-sync.sh index --check)" "wiki.md" \
+    "'$REPO/scripts/wiki-sync.sh' index --check >/dev/null"
+  assert_fail "the index lists every wiki page" "wiki.md" \
+    "n=\$(ls '$WIKI'/*.md | wc -l); [ \$(grep -c '^## ' '$GENREF/wiki-index.md') -eq \$n ]"
+  # A page name in a reference goes stale when the page is renamed. The index exists so
+  # that no reference has to carry one.
+  assert_fail "no reference or skill file names a wiki page" "references" \
+    "( for f in '$WIKI'/*-*.md; do n=\$(basename \"\$f\" .md); if grep -rhF -e \"\$n\" '$GENREF' '$INSREF' '$SKILLMD' '$AGENTMD' --exclude=wiki-index.md | grep -vq 'software_installation/wiki/' ; then echo \"names a wiki page: \$n\" >&2; exit 1; fi; done )"
 else
   skip "wiki clone not present at $WIKI" "wiki.md"
 fi
-assert_fail "SKILL.md stops when the wiki clone is missing" "SKILL.md" \
-  "grep -q 'wiki clone must exist' '$SKILLMD' && grep -q 'wiki-sync.sh info' '$SKILLMD'"
+assert_fail "SKILL.md stops when the wiki clone is missing and refreshes the index" "SKILL.md" \
+  "grep -q 'wiki clone must exist' '$SKILLMD' && grep -q 'wiki-sync.sh info' '$SKILLMD' && grep -q 'index --check' '$SKILLMD'"
 
 head2 "Tier B — Lmod configuration (lmod.md)"
 assert_fail "rcstools is NOT on a fresh login shell's MODULEPATH" "lmod.md" \

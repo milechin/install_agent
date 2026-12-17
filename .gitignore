@@ -9,3 +9,4 @@ tests/results/
 
 # Local editor settings
 .vscode/
+.claude/references/wiki-index.md
