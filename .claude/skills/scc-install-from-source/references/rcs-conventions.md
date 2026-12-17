@@ -74,7 +74,7 @@ fault on an older node.
 
 ## RCS-internal tools (`rcstools` category)
 
-RCS tools (`query_modcount`, `projinfo`, `pkgautotest`, etc.) are published
+RCS tools (`projinfo`, `pkgautotest`, `module_check`, etc. — `ls /share/module.8/rcstools`) are published
 under `/share/module.8/rcstools/` rather than the standard category directories,
 but `newpkg` does not accept `rcstools` as a category — it is not in the 12-item
 list. The workaround:

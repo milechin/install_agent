@@ -156,11 +156,11 @@ close to a coin flip, not a rule with old exceptions. **Always resolve it with
 Before queuing, run `test.qsub` directly to catch errors in seconds:
 
 ```bash
-bash -l test.qsub /tmp/test.log
+bash -l test.qsub $TMPDIR/test.log
 ```
 
 `-l` matches the `#!/bin/bash -l` shebang so `module` is defined. Stdout shows
-`Passed`/`Error` exactly as the harness sees it; `/tmp/test.log` holds the software
+`Passed`/`Error` exactly as the harness sees it; `$TMPDIR/test.log` holds the software
 output for debugging.
 
 Two caveats: use a compute node (`qrsh`) if the module needs significant CPU or a GPU;
