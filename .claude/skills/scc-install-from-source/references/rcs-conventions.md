@@ -72,6 +72,24 @@ fault on an older node.
   before `gcc` and `openmpi` for this reason, and `boost/1.83.0` explicitly `unset`s
   `CC`/`CXX` so MPI wrappers aren't used for everything.
 
+## RCS-internal tools (`rcstools` category)
+
+RCS tools (`query_modcount`, `projinfo`, `pkgautotest`, etc.) are published
+under `/share/module.8/rcstools/` rather than the standard category directories,
+but `newpkg` does not accept `rcstools` as a category — it is not in the 12-item
+list. The workaround:
+
+1. Use `utilities` as the category when running `newpkg`.
+2. After scaffolding, edit the generated `modulefile.lua` to correct:
+   ```lua
+   whatis("Categories:   rcstools")
+   ```
+3. Publish the symlink to `/share/module.8/rcstools/<name>/` rather than
+   `/share/module.8/utilities/<name>/`.
+
+The directory layout and permissions for `rcstools` modules follow the same
+`/share/pkg.8/<name>/<version>/` structure as all other modules.
+
 ## Modulefile
 
 - **Set the full `SCC_<PKG>_*` set that applies**, uncommenting the template's

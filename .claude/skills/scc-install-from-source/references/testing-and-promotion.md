@@ -151,6 +151,24 @@ variable points at `<pkg>/<version>/install` in some and `<pkg>/<version>` in ot
 close to a coin flip, not a rule with old exceptions. **Always resolve it with
 `module show <pkg>/<version>`** rather than assuming.
 
+### Pre-flight: run as a bash script before submitting
+
+Before queuing, run `test.qsub` directly to catch errors in seconds:
+
+```bash
+bash -l test.qsub /tmp/test.log
+```
+
+`-l` matches the `#!/bin/bash -l` shebang so `module` is defined. Stdout shows
+`Passed`/`Error` exactly as the harness sees it; `/tmp/test.log` holds the software
+output for debugging.
+
+Two caveats: use a compute node (`qrsh`) if the module needs significant CPU or a GPU;
+and if `module purge` inside the script causes a missing-dependency failure, fix the
+`module load` lines in `test.qsub` — not in your shell.
+
+Once it prints `Passed`, submit via PkgAutoTest's utility script `test_module.sh` as described below.
+
 ### When a submitted test never runs or gets killed
 
 A job stuck in **`Eqw`** will never start. For a hand-written `test.qsub` the documented

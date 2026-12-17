@@ -224,6 +224,7 @@ directory; `.claude/references/X.md` means the shared general set.
 | `finding-prior-installs.md` | **Before step 1, always.** How to search the prior installs, and how to read RCS's private wikis with `gh`. |
 | `upstream-recipes.md` | **Step 3, whenever the dependency set is not obvious.** Deriving dependencies from Spack / conda-forge / bioconda recipes, and what those recipes cannot tell you. |
 | `newpkg.md` | Scaffolding: prompts, keyword rewriting, exactly what gets created. |
+| `module-install-from-yaml.md` | **Step 2, when a `module_input.yaml` is provided.** Complete yaml-driven workflow: all fields, 15-step sequence, notes.txt/modulefile.lua filling, test.qsub structure, archive-and-clean. |
 | `install-styles.md` | Deciding *how* to install a compiled package — shapes, autotools/cmake, `third-party` sub-prefixes, parallel builds. |
 | `notes-and-modulefile-template.md` | Filling in `notes.txt` / `modulefile.lua` — every template field and its source. |
 | `testing-and-promotion.md` | `test.qsub`, PkgAutoTest, the staging tree, promotion symlinks. |
@@ -325,6 +326,19 @@ run it yourself and answer each prompt. Only feed it non-interactively
 (`printf '%s\n' name ver cat desc prereqs url keywords | newpkg`) when every
 value is valid — invalid category/version re-prompt, and piped values overwrite
 the pre-filled desc/url/keywords.
+
+For repeated or scripted installs, the `module_input.yaml` + `run_newpkg.sh`
+pattern (documented in `references/newpkg.md` — *Scripted non-interactive newpkg*
+section) is more robust: it validates inputs before feeding them and avoids
+prompt-misalignment on re-prompts. Always pass the yaml file as an absolute
+path — the script `cd`s to `/share/pkg.8` before parsing.
+
+**When a filled-in `module_input.yaml` is provided, use
+`references/module-install-from-yaml.md` as the primary workflow reference.** It
+documents every yaml field, the complete 15-step install sequence driven by those
+fields, how to fill notes.txt and modulefile.lua from them, the test.qsub
+4-test structure, and the archive-and-clean step. Read it at the start of step 2
+when a yaml is present.
 
 The resulting `/share/pkg.8/<pkg>/<version>/` — `DIST/` `src/` `build/`
 `install/` `test/` plus `notes.txt` and `modulefile.lua` — is **your writable

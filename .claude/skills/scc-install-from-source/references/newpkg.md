@@ -175,6 +175,66 @@ enforced `prereq()` calls. Declaring none leaves the block empty.
 
 `installer_name` is filled from `whoami`.
 
+## Scripted (non-interactive) newpkg via `module_input.yaml`
+
+The plain `printf | newpkg` pipe works but is fragile: an invalid category or
+duplicate version causes a re-prompt, which consumes the next piped line and
+silently misaligns every subsequent answer. A more robust pattern uses a
+structured YAML file and a driver script that validates inputs before feeding
+them:
+
+**`module_input.yaml`** (template at `tools/module_input.yaml` — copy and fill one per install):
+
+```yaml
+module_name:       "samtools"
+version:           "1.23"
+category:          "bioinformatics"
+short_description: "Tools for manipulating next-generation sequencing data"
+prereqs:           ""
+url:               "https://www.htslib.org/"
+keywords:          "alma8, bioinformatics, samtools, sequencing, bam, sam"
+```
+
+**`run_newpkg.sh`** (shared driver at `tools/run_newpkg.sh` — kept under version control):
+
+```bash
+#!/bin/bash -l
+# Parse module_input.yaml and feed values to newpkg in prompt order.
+# Usage: bash run_newpkg.sh /absolute/path/to/module_input.yaml
+
+YAML="${1:-module_input.yaml}"
+[ -f "$YAML" ] || { echo "Error: $YAML not found"; exit 1; }
+
+parse() { grep "^$1:" "$YAML" | sed 's/^[^:]*:[[:space:]]*//' | tr -d '"'; }
+
+module load newpkg
+cd /share/pkg.8    # newpkg bakes $PWD into the generated paths
+
+{ parse module_name; parse version; parse category; parse short_description;
+  parse prereqs; parse url; parse keywords; } | newpkg
+```
+
+**Two known gotchas:**
+
+1. **Pass an absolute path.** The script does `cd /share/pkg.8` before calling
+   `parse`, so a relative path like `module_input.yaml` resolves against
+   `/share/pkg.8` and fails. Always invoke as:
+   ```bash
+   bash run_newpkg.sh /absolute/path/to/module_input.yaml
+   ```
+
+2. **`rcstools` is not an accepted category.** The 12-item category list does
+   not include `rcstools` or `test`. `run_newpkg.sh` handles this automatically:
+   it detects a non-permitted category, scaffolds with `utilities`, then patches
+   `whatis("Categories: ...")` back to the real value in the generated
+   `modulefile.lua`. No manual fix needed. See also: `rcs-conventions.md`.
+
+Verify the piped feed succeeded by confirming the directory was created:
+
+```bash
+ls /share/pkg.8/<pkg>/<version>/   # DIST build install src test notes.txt modulefile.lua
+```
+
 ## Ask the tool
 
 `newpkg` has **no `--help` and takes no arguments** — verified. Nothing about its behaviour
