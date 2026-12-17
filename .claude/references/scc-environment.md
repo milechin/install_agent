@@ -150,6 +150,16 @@ The package *name* directory (one level up) is created mode `775`, and if the cr
 user is in the `apps` group it is `chgrp apps` + setgid, so other `apps` members can add
 versions later.
 
+The version directory and its five subdirectories are plain `mkdir` with no `-m`, so their
+mode comes from the installer's umask; setgid is inherited from the package directory.
+Most are `drwxr-sr-x` — only the installer can write inside — which is why one staff
+member's install is not editable by another without `chmod`.
+
+A package directory created some other way can lack group write. Then `newpkg` run by
+anyone but its owner cannot create a version directory in it: `test -w /share/pkg.8/<pkg>`
+fails even for an `apps` member. Check before scaffolding a new version of an existing
+package, and ask the owner to `chmod g+w /share/pkg.8/<pkg>` (the package directory only).
+
 Worked example to read before anything else: `/share/pkg.8/palm/25.10/`.
 
 ## Login nodes vs compute nodes
@@ -232,6 +242,10 @@ ls -d /share/pkg.9                       # No such file or directory
 echo "$TMPDIR"; echo "NSLOTS=${NSLOTS:-UNSET}"
 ls /share/pkg.8/palm/25.10/              # DIST build install modulefile.lua notes.txt src test
 grep -n 'sharepkg=' $SCC_NEWPKG_DIR/newpkg   # the suffix mapping
+grep -n 'mkdir' $SCC_NEWPKG_DIR/newpkg       # -m 775 only on the package dir; version dirs are plain mkdir
+stat -c '%A' /share/pkg.8/*/ | sort | uniq -c                 # package dirs: modes in use
+stat -c '%A' /share/pkg.8/*/*/ | sort | uniq -c               # version dirs: modes in use
+find /share/pkg.8 -mindepth 1 -maxdepth 1 -type d ! -perm -g+w   # package dirs lacking group write
 quota -s; pquota -u                      # current quota usage
 ```
 
