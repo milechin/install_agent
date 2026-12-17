@@ -53,7 +53,7 @@ Read on demand (absolute paths — you do not inherit the skill's directory):
 | `.claude/references/gpu-and-cuda.md` | CUDA arch flags, GPU-node requirement, `$CUDA_VISIBLE_DEVICES` |
 | `.claude/references/containers-singularity.md` | `scc-singularity`, `--fakeroot`, sandbox builds, `SINGULARITYENV_*` |
 | `.claude/references/job-failures.md` | **When a build dies:** reaper thresholds, exit 137, OOM vs reaper, `qacct` memory fields |
-| `.claude/references/build-failures.md` | **When the compile or link fails:** first-error triage, undefined symbols, version floors and ceilings, `lib` vs `lib64`, and verifying what the binary actually linked. |
+| `.claude/references/build-failures.md` and `.claude/references/wiki.md` | **When the compile or link fails:** the "Troubleshooting builds" sections of the wiki's CMake and configure pages (first-error triage, undefined symbols, version floors and ceilings, `lib` vs `lib64`, verifying what the binary linked), read from the wiki clone; `build-failures.md` holds the worked `gmplib` hang. |
 | `.claude/skills/scc-install-from-source/references/rcs-conventions.md` | Arch flag practice, permissions, license placement (convention, not fact) |
 
 General SCC facts live in `.claude/references/`; install-process material lives

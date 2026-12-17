@@ -11,7 +11,7 @@ one task. RCS install practice is in
 |---|---|
 | OS | AlmaLinux 8.10 (Cerulean Leopard), RHEL family (`ID_LIKE=rhel centos fedora`) |
 | RCS OS tag | `alma8` — returned by `/usr/local/etc/distro` |
-| Package root | `/share/pkg.8` — 353 packages, 546 versioned installs |
+| Package root | `/share/pkg.8` |
 | Module root | `/share/module.8` — 14 category dirs |
 | Scheduler | SGE / Grid Engine (see [sge-job-settings.md](sge-job-settings.md)) |
 | Lmod | 8.x — see [lmod.md](lmod.md) |
@@ -19,8 +19,9 @@ one task. RCS install practice is in
 
 ## The OS-generation suffix
 
-`/usr/local/etc/distro` returns an OS tag, and the `.7` / `.8` suffixes on the
-`/share` trees correspond to it. `newpkg` reads this tag to pick its target root:
+`/usr/local/etc/distro` returns an OS tag, and the `.7` / `.8` suffixes on the `/share`
+trees correspond to it. `newpkg` reads this tag to pick its target root (from its
+`check_sharepkg()`):
 
 | `distro` output | Package root | Fallback root consulted for prior installs |
 |---|---|---|
@@ -28,56 +29,17 @@ one task. RCS install practice is in
 | `centos7` | `/share/pkg.7` | `/share/pkg` |
 | `centos6` | `/share/pkg` | `/share/pkg.7` |
 
-Current nodes report `alma8`, so `/share/pkg.8` and `/share/module.8` are the live
-trees. This mapping is read directly from `newpkg`'s `check_sharepkg()`.
+`distro` also recognises `alma9`. `/share/pkg.9` and `/share/module.9` exist to support
+testing AlmaLinux 9 on nodes that run it; they are not used for AlmaLinux 8 software.
 
-Note the naming: the CentOS 6 root is **`/share/pkg`, unsuffixed** — the suffix
-convention starts at `.7`. `/share/pkg.9` **does not exist**; `/share/module.9` does,
-and one directory inside it is on the live `MODULEPATH` (see [lmod.md](lmod.md)) — so
-the presence of a `.9` tree does not by itself mean a package root exists for it.
+What each tree holds, why published modules often resolve into `/share/pkg.7`, and how to
+tell which generation a module belongs to are on the wiki page
+`Lmod-and-the-SCC-Module-Tree`, section "Where software and modulefiles live"
+([wiki.md](wiki.md)).
 
 ```bash
 ls -d /share/pkg /share/pkg.7 /share/pkg.8       # the three package roots
 ```
-
-### Most published modules are CentOS 7 builds
-
-Older-generation packages were **not** retired at the Alma 8 migration. Many still work
-under Alma 8, are still published, and are still loaded by users every day. The
-proportion is larger than it looks:
-
-| Published modulefile under `/share/module.8` resolves to | Count | Built under |
-|---|---|---|
-| `/share/pkg.7` | **843** | CentOS 7 |
-| `/share/pkg.8` | 529 | Alma 8 |
-| `/share/pkg` | 18 | CentOS 6 |
-
-Corroborated by the OS keyword the modulefiles themselves declare: 874 `centos7`,
-549 `alma8`, 2 `centos6` (measured 2026-08).
-
-So **a published module is more likely to be a CentOS 7 build than an Alma 8 one**,
-and `module avail` mixes the generations without distinguishing them. `deeptools/3.5.1`
-is a live example — published under `/share/module.8/bioinformatics`, resolving to
-`/share/pkg.7/deeptools/3.5.1/install`, loading normally.
-
-What this means in practice:
-
-- **Being published says the module works. It does not say it was built on this OS.**
-  The two are independent, and only the first is what `module avail` reports.
-- **To tell which generation a module belongs to**, resolve the symlink or read its
-  declared keyword — do not infer it from the module name or the category:
-  ```bash
-  readlink -f /share/module.8/<category>/<pkg>/<version>.lua   # which pkg tree
-  module show <pkg>/<version> | grep -i keywords                # centos7 / alma8
-  ```
-- **A CentOS 7 build can still be a fine dependency**, and cross-generation
-  dependencies are normal — `palm/25.10`, an Alma 8 package, prepends
-  `/share/pkg.7/fftw/3.3.8/install/lib` to `LD_LIBRARY_PATH` (`modulefile.lua:128`).
-  Nothing forbids depending on one; just know that you are.
-- **Its `notes.txt` describes a build on a different operating system.** Compiler
-  versions, system library versions and available modules were all different. Read it
-  for technique and structure, not as a recipe to re-run — see
-  [finding-prior-installs.md](../skills/scc-install-from-source/references/finding-prior-installs.md).
 
 ## Filesystem map
 
@@ -86,7 +48,7 @@ What this means in practice:
 | `/share/pkg.8/<pkg>/<version>/` | Where an installed package's files live |
 | `/share/module.8/<category>/<pkg>/<version>.lua` | Symlink exposing a package to Lmod |
 | `/share/module.8/test/` | A category dir that is **not** on the default `MODULEPATH` |
-| `/share/pkg.7`, `/share/pkg`, `/share/module.7`, `/share/module.9` | Prior/other OS generations |
+| `/share/pkg.7`, `/share/pkg`, `/share/module.7`, `/share/pkg.9`, `/share/module.9` | Prior OS generations, and the AlmaLinux 9 test trees |
 | `/projectnb/<project>/` | Project group space |
 | `/scratch/<...>` | Node-local scratch |
 | `$TMPDIR` | Per-job directory under `/scratch`, removed when the job ends |
@@ -131,20 +93,12 @@ Two facts that matter during installs:
   at `/net/scc-xx#/scratch` — useful when work was staged on a different node than the
   one you are now on.
 
-## Package directory anatomy
+## Package directory permissions
 
-`newpkg` creates exactly this (see [newpkg.md](../skills/scc-install-from-source/references/newpkg.md)):
-
-```
-/share/pkg.8/<pkg>/<version>/
-├── DIST/            # downloaded upstream archives
-├── src/             # unpacked source
-├── build/           # out-of-tree build dir
-├── install/         # the install prefix
-├── test/            # test.qsub + a doc/ symlink into newpkg's helper scripts
-├── notes.txt        # generated from template
-└── modulefile.lua   # generated from template
-```
+The package directory layout (`DIST`, `src`, `build`, `install`, `test`, `notes.txt`,
+`modulefile.lua`) is documented on the wiki, in step 4 of
+`Basics: How to Install a Software Module (Basics)` ([wiki.md](wiki.md)). What it does not
+say is how `newpkg` sets the modes:
 
 The package *name* directory (one level up) is created mode `775`, and if the creating
 user is in the `apps` group it is `chgrp apps` + setgid, so other `apps` members can add
@@ -207,8 +161,6 @@ Task-specific notes for the install workflow — the facts above stand on their 
 - **The package directory layout** (`DIST src build install test` + `notes.txt` +
   `modulefile.lua`) is produced by `newpkg` — never hand-created. See
   [newpkg.md](../skills/scc-install-from-source/references/newpkg.md).
-- **Cross-generation dependencies are normal**, so don't "fix" a `/share/pkg.7` path found in
-  a working modulefile.
 - **Keep build caches off `$HOME`** — redirect pip/conda caches to `$TMPDIR`. See
   [language-ecosystems.md](language-ecosystems.md).
 - **`/scratch` is reaped at 31 days**, so container staging and build scratch must not be
@@ -225,20 +177,19 @@ Task-specific notes for the install workflow — the facts above stand on their 
 | Am I inside a job? | `echo "${NSLOTS:-UNSET}"` |
 | Where is my per-job scratch? | `echo $TMPDIR` |
 
-This file documents what those don't say: the `.7`/`.8`/`.9` suffix convention and its
-mapping, the quota figures and retention policy, and why cross-generation dependencies are
-normal.
+This file documents what those don't say: the `distro`-to-package-root mapping, the quota
+figures and retention policy, and the `newpkg` permission model.
 
 ## Verify these facts
 
 ```bash
 cat /etc/os-release                      # AlmaLinux 8.10
 /usr/local/etc/distro                    # alma8
-ls /share/                               # pkg, pkg.7, pkg.8, module.7, module.8, module.9, ...
+ls /share/                               # pkg, pkg.7, pkg.8, pkg.9, module.7, module.8, module.9, ...
 ls /share/pkg.8 | wc -l
 ls /share/pkg.8/*/*/notes.txt | wc -l
 ls /share/module.8/                      # 14 category dirs
-ls -d /share/pkg.9                       # No such file or directory
+ls /share/pkg.9 | wc -l                  # exists, empty: AlmaLinux 9 test tree
 echo "$TMPDIR"; echo "NSLOTS=${NSLOTS:-UNSET}"
 ls /share/pkg.8/palm/25.10/              # DIST build install modulefile.lua notes.txt src test
 grep -n 'sharepkg=' $SCC_NEWPKG_DIR/newpkg   # the suffix mapping

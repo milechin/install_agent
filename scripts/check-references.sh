@@ -113,6 +113,7 @@ module load newpkg >/dev/null 2>&1
 # so `module load nextflow pkgautotest` on one line fails. Documented in
 # testing-and-promotion.md -- and this preflight is a live demonstration of it.
 module load nextflow >/dev/null 2>&1
+module use /share/module.8/rcstools >/dev/null 2>&1   # rcstools is not on the default MODULEPATH
 module load pkgautotest >/dev/null 2>&1
 SP="${LMOD_PKG:-}/libexec/SitePackage.lua"
 NP="${SCC_NEWPKG_DIR:-}/newpkg"
@@ -149,6 +150,7 @@ INSREF="$REPO/.claude/skills/scc-install-from-source/references"
 head2 "Layout — general facts vs install process"
 assert_fail "general references live in .claude/references/" "layout" "[ -d '$GENREF' ]"
 assert_fail "install references live under the skill" "layout" "[ -d '$INSREF' ]"
+assert_fail "general: wiki.md" "layout" "[ -f '$GENREF/wiki.md' ]"
 for f in scc-environment lmod sge-job-settings job-failures build-failures gpu-and-cuda mpi-and-openmp containers-singularity language-ecosystems; do
   assert_fail "general: $f.md" "layout" "[ -f '$GENREF/$f.md' ]"
   assert_fail "  ...carries a 'When installing software' section" "$f.md" \
@@ -174,12 +176,8 @@ assert_fail "SKILL.md does not contradict the notes.txt path convention" "SKILL.
   "! grep -q 'Use absolute .*paths in .notes.txt' '$SKILLMD'"
 assert_fail "SKILL.md requires dependency modules to resolve via module avail/load" "SKILL.md" \
   "grep -q 'is not a module' '$SKILLMD' && grep -q 'module avail <dep>' '$SKILLMD'"
-assert_fail "lmod.md documents installed-is-not-available" "lmod.md" \
-  "grep -q 'Installed is not the same as available' '$REPO/.claude/references/lmod.md'"
-# Case-folded on both sides: /share/pkg.8/r/4.5.2 publishes as R/4.5.2, and a
-# case-sensitive comm counts all four R versions as unpublished (95 vs 99).
-assert_warn "unpublished pkg.8 installs still ~95 of 559" "lmod.md" \
-  "n=\$(comm -23 <(cd /share/pkg.8 && ls -d */*/ 2>/dev/null | sed 's#/\$##' | tr 'A-Z' 'a-z' | sort -u) <(ls /share/module.8/*/*/*.lua 2>/dev/null | sed 's#/share/module.8/[^/]*/##; s#\\.lua\$##' | tr 'A-Z' 'a-z' | sort -u) | wc -l); [ \"\$n\" -ge 60 ] && [ \"\$n\" -le 140 ]"
+assert_fail "wiki.md indexes the Lmod tree page, which carries installed-is-not-available" "wiki.md" \
+  "grep -q 'Lmod-and-the-SCC-Module-Tree' '$GENREF/wiki.md' && grep -q 'Lmod-and-the-SCC-Module-Tree' '$GENREF/lmod.md'"
 assert_fail "the published/unpublished recipe is case-insensitive" "finding-prior-installs.md" \
   "grep -q 'ipath' '$INSREF/finding-prior-installs.md'"
 assert_fail "SKILL.md rule 5 forbids leaving the node without approval" "SKILL.md" \
@@ -188,24 +186,16 @@ assert_fail "scc-build.md forbids ssh and knows the build-node exception" "scc-b
   "grep -q 'Never change host' '$AGENTMD' && grep -q 'scc-i01' '$AGENTMD'"
 assert_fail "containers ref documents the image cache redirect" "containers-singularity.md" \
   "grep -q 'SINGULARITY_CACHEDIR' '$REPO/.claude/references/containers-singularity.md'"
-assert_fail "containers ref gives the hostname precondition check" "containers-singularity.md" \
-  "grep -q 'Check the host before proposing a build' '$REPO/.claude/references/containers-singularity.md'"
-assert_fail "scc-environment.md documents the CentOS 7 build majority" "scc-environment.md" \
-  "grep -q 'Most published modules are CentOS 7 builds' '$GENREF/scc-environment.md'"
+assert_fail "containers ref names the build nodes and says builds there have no NSLOTS" "containers-singularity.md" \
+  "grep -q 'scc-i01' '$GENREF/containers-singularity.md' && grep -q 'NSLOTS. is unset' '$GENREF/containers-singularity.md'"
+assert_fail "scc-environment.md points to the wiki for the module trees" "scc-environment.md" \
+  "grep -q 'Lmod-and-the-SCC-Module-Tree' '$GENREF/scc-environment.md'"
 assert_fail "the three package roots are pkg, pkg.7, pkg.8" "scc-environment.md" \
   "[ -d /share/pkg ] && [ -d /share/pkg.7 ] && [ -d /share/pkg.8 ]"
-assert_warn "published modules still mostly CentOS 7 builds" "scc-environment.md" \
-  "p7=0; p8=0; for f in /share/module.8/*/*/*.lua; do t=\$(readlink -f \"\$f\" 2>/dev/null); case \"\$t\" in /share/pkg.7/*) p7=\$((p7+1));; /share/pkg.8/*) p8=\$((p8+1));; esac; done; [ \"\$p7\" -gt \"\$p8\" ]"
 assert_fail "SKILL.md routes step 8 to the shipped test examples" "SKILL.md" \
   "grep -q 'Do not invent assertions' '$SKILLMD' && grep -q 'shell_error.sh' '$SKILLMD'"
-assert_fail "all 8 doc/ helpers are indexed with what they assert" "testing-and-promotion.md" \
-  "for h in compare_dirs compare_files do_files_exist file_type min_file_size open_virtual_gui shell_error string_in_file; do grep -q \"\$h.sh\" '$INSREF/testing-and-promotion.md' || exit 1; done"
-assert_fail "every indexed helper actually ships with newpkg" "testing-and-promotion.md" \
-  "for h in compare_dirs compare_files do_files_exist file_type min_file_size open_virtual_gui shell_error string_in_file; do [ -f \"\${SCC_NEWPKG_DIR:-}/doc/\$h.sh\" ] || exit 1; done"
-assert_fail "readme_test.txt described as a template you write, not guidance" "testing-and-promotion.md" \
-  "grep -q 'not.* general guidance' '$INSREF/testing-and-promotion.md'"
 assert_fail "testing ref explains the PkgAutoTest pass condition" "testing-and-promotion.md" \
-  "grep -q 'Why test.qsub exists' '$INSREF/testing-and-promotion.md' && grep -q 'log_error_count' '$INSREF/testing-and-promotion.md'"
+  "grep -q 'log_error_count' '$INSREF/testing-and-promotion.md' && grep -q 'Pass criterion' '$INSREF/testing-and-promotion.md'"
 assert_fail "the cited PkgAutoTest README path resolves" "testing-and-promotion.md" \
   "[ -n \"\${SCC_PKGAUTOTEST_DIR:-}\" ] && [ -f \"\$SCC_PKGAUTOTEST_DIR/README.md\" ]"
 assert_fail "no stale bash_tests.txt citation in further reading" "testing-and-promotion.md" \
@@ -236,8 +226,8 @@ assert_fail "module_check is documented and routed from step 9" "testing-and-pro
   "grep -q 'module_check' '$INSREF/testing-and-promotion.md' && grep -q 'module_check' '$SKILLMD'"
 assert_fail "the module_check exit-code gotcha is recorded" "testing-and-promotion.md" \
   "grep -q 'exit code is always' '$INSREF/testing-and-promotion.md'"
-assert_fail "module_check resolves on the default MODULEPATH" "testing-and-promotion.md" \
-  "module load module_check >/dev/null 2>&1 && [ -n \"\${SCC_MODULE_CHECK_DIR:-}\" ]"
+assert_fail "module_check resolves once rcstools is on MODULEPATH" "testing-and-promotion.md" \
+  "bash -lc 'module use /share/module.8/rcstools; module load module_check >/dev/null 2>&1; [ -n \"\${SCC_MODULE_CHECK_DIR:-}\" ]'"
 assert_fail "rule 1 requires a per-step References: declaration" "SKILL.md" \
   "grep -q 'must open with a .References:. line' '$SKILLMD' && grep -q 'only if you actually read it' '$SKILLMD'"
 assert_fail "preconditions require declaring the install shape" "SKILL.md" \
@@ -369,9 +359,22 @@ else
   skip "qconf not available" "sge-job-settings.md"
 fi
 
+head2 "Wiki pointers (wiki.md and the references that cite the wiki)"
+WIKI="${WIKI_DIR:-/projectnb/dvm-rcs/projects/git/software_installation.wiki}"
+if [ -d "$WIKI/.git" ]; then
+  assert_fail "every page named in wiki.md exists in the wiki clone" "wiki.md" \
+    "grep -o '\`[A-Za-z:()\".-]*\.md\`' '$GENREF/wiki.md' | tr -d '\`' | while read -r f; do [ -f \"$WIKI/\$f\" ] || { echo missing: \$f >&2; exit 1; }; done"
+  assert_fail "the wiki pages the references rely on carry the sections they cite" "wiki.md" \
+    "grep -q '^## Troubleshooting builds' '$WIKI/Building-Software-With-CMake.md' && grep -q '^## Troubleshooting builds' \"$WIKI/Building-Software-With-Gnu-\\\"configure\\\".md\" && grep -q '^## Installed does not mean available' '$WIKI/Lmod-and-the-SCC-Module-Tree.md' && grep -q '^### Step 1' '$WIKI/Writing-Software-Tests.md'"
+else
+  skip "wiki clone not present at $WIKI" "wiki.md"
+fi
+assert_fail "SKILL.md stops when the wiki clone is missing" "SKILL.md" \
+  "grep -q 'wiki clone must exist' '$SKILLMD' && grep -q 'wiki-sync.sh info' '$SKILLMD'"
+
 head2 "Tier B — Lmod configuration (lmod.md)"
-assert_fail "rcstools resolves from /share/module.9" "lmod.md" \
-  "echo \"\$MODULEPATH\" | tr : '\n' | grep -q '^/share/module.9/rcstools\$'"
+assert_fail "rcstools is NOT on a fresh login shell's MODULEPATH" "lmod.md" \
+  "! env -i bash -l -c 'echo \$MODULEPATH' | tr : '\n' | grep -q rcstools"
 assert_fail "module.8/test is NOT on the default MODULEPATH" "lmod.md" \
   "! echo \"\$MODULEPATH\" | tr : '\n' | grep -q '^/share/module.8/test\$'"
 assert_fail "module.8/hadoop is NOT on the default MODULEPATH" "lmod.md" \
@@ -384,10 +387,8 @@ head2 "Tier B — filesystem and OS (scc-environment.md)"
 assert_fail "distro reports alma8" "scc-environment.md" "[ \"\$(/usr/local/etc/distro)\" = alma8 ]"
 assert_fail "the OS is AlmaLinux 8" "scc-environment.md" "grep -q 'VERSION_ID=\"8' /etc/os-release"
 assert_fail "/share/pkg.8 exists" "scc-environment.md" "[ -d /share/pkg.8 ]"
-assert_fail "/share/pkg.9 does NOT exist" "scc-environment.md" "[ ! -e /share/pkg.9 ]"
+assert_fail "/share/pkg.9 exists (AlmaLinux 9 test tree)" "scc-environment.md" "[ -d /share/pkg.9 ]"
 assert_fail "prior-generation /share/pkg.7 still present" "scc-environment.md" "[ -d /share/pkg.7 ]"
-assert_fail "the Python version resolver lives under pkg.7" "language-ecosystems.md" \
-  "[ -r /share/pkg.7/scc_module_package/python/sitecustomize.py ]"
 assert_fail "palm/25.10 worked example intact" "scc-environment.md" \
   "[ -f /share/pkg.8/palm/25.10/notes.txt ] && [ -f /share/pkg.8/palm/25.10/modulefile.lua ]"
 assert_fail "package dirs contain DIST/src/build/install/test" "scc-environment.md" \
@@ -414,9 +415,9 @@ assert_fail "module --help lists subcommands" "lmod.md" "module --help 2>&1 | gr
 
 head2 "Tier B — module prerequisite behaviour"
 assert_fail "pkgautotest needs nextflow loaded first" "testing-and-promotion.md" \
-  "bash -lc 'module purge >/dev/null 2>&1; module load pkgautotest >/dev/null 2>&1; [ -z \"\${SCC_PKGAUTOTEST_DIR:-}\" ]'"
+  "bash -lc 'module purge >/dev/null 2>&1; module use /share/module.8/rcstools; module load pkgautotest >/dev/null 2>&1; [ -z \"\${SCC_PKGAUTOTEST_DIR:-}\" ]'"
 assert_fail "pkgautotest resolves once nextflow is loaded" "testing-and-promotion.md" \
-  "bash -lc 'module purge >/dev/null 2>&1; module load nextflow >/dev/null 2>&1; module load pkgautotest >/dev/null 2>&1; [ -n \"\${SCC_PKGAUTOTEST_DIR:-}\" ]'"
+  "bash -lc 'module purge >/dev/null 2>&1; module load nextflow >/dev/null 2>&1; module use /share/module.8/rcstools; module load pkgautotest >/dev/null 2>&1; [ -n \"\${SCC_PKGAUTOTEST_DIR:-}\" ]'"
 assert_fail "man mpirun needs the openmpi module loaded" "mpi-and-openmp.md" \
   "bash -lc 'module purge >/dev/null 2>&1; ! man -w mpirun >/dev/null 2>&1; module load openmpi >/dev/null 2>&1; man -w mpirun >/dev/null 2>&1'"
 
@@ -513,8 +514,6 @@ fi
 head2 "duplication — measured figures live in exactly one file"
 assert_fail "SKILL.md does not restate the unpublished-install count" "SKILL.md" \
   "! grep -qE '[0-9]+ of [0-9]+ (version|installed)' '$SKILLMD'"
-assert_fail "lmod.md still carries that count" "lmod.md" \
-  "grep -qE '[0-9]+ of [0-9]+' '$GENREF/lmod.md'"
 assert_fail "reaper formula only in job-failures.md and scc-build.md" "job-failures.md" \
   "[ \$(grep -rl 'cores *+ *1' '$GENREF' '$INSREF' '$SKILLMD' '$AGENTMD' | wc -l) -eq 2 ]"
 

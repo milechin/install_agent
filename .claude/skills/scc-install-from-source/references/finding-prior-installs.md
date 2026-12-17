@@ -159,9 +159,9 @@ better guide.
 Before trusting a prior `notes.txt`, check whether that version was ever **published**
 as a module. A published install was finished, tested and promoted — someone signed off
 on it. An unpublished tree has no such warrant: it may be mid-install, abandoned after
-the approach failed, retired, or an internal variant. **95 of 559 versioned `pkg.8`
-directories are unpublished** (~18%, measured 2026-08) — see
-[lmod.md](../../../references/lmod.md).
+the approach failed, retired, or an internal variant. A substantial minority of versioned `pkg.8`
+directories are unpublished — see the wiki's `Lmod-and-the-SCC-Module-Tree`, "Installed does
+not mean available" ([wiki.md](../../../references/wiki.md)).
 
 This matters more for prior art than for dependencies. A missing dependency module
 fails loudly at build time; a recipe copied out of an abandoned install fails silently,
@@ -211,8 +211,8 @@ readlink -f /share/module.8/<category>/<pkg>/<version>.lua    # pkg.8 / pkg.7 / 
 
 A `pkg.7` note is still worth reading — often it is the only prior art for that package
 — but it was written against different compilers, system libraries and available
-modules. Take its structure and its warnings; re-derive its versions. Counts and the
-generation map: [scc-environment.md](../../../references/scc-environment.md).
+modules. Take its structure and its warnings; re-derive its versions. The generation map: the wiki's
+`Lmod-and-the-SCC-Module-Tree` and [scc-environment.md](../../../references/scc-environment.md).
 
 Two caveats, so this is not applied too mechanically:
 
@@ -229,7 +229,7 @@ Two caveats, so this is not applied too mechanically:
 | What does this module provide? | `module show <pkg>/<version>`, `module help <pkg>/<version>` |
 | Which versions exist? | `module avail <pkg>`, `ls /share/pkg.8/<pkg>/` |
 | Search by keyword | `module keyword <term>` |
-| Is a private wiki readable? | `module load gh; gh auth status` |
+| Is a private repo readable? | `module load gh; gh auth status` |
 
 This file documents what those don't say: how to search 500+ `notes.txt` files without
 timing out, the boilerplate false-positive trap, and how to read an engineering transcript.
@@ -246,92 +246,31 @@ ls /share/pkg.8/*/*/modulefile.lua | wc -l
 time grep -lIi 'cmake' /share/pkg.8/*/*/notes.txt | wc -l   # ~1s, 109
 ```
 
-## Reading the private RCS wiki
+## Reading the private RCS wikis
 
-RCS's own installation guide lives in a **private** GitHub wiki. Anonymous fetches of
-`github.com/bu-rcs/software_installation` return 404. It is readable with the `gh` module
-and BU credentials:
+**The install wiki (`bu-rcs/software_installation`)** is read from a local clone, not over
+the network. [wiki.md](../../../references/wiki.md) explains how to check the clone and which
+page answers which question; `scripts/wiki-sync.sh` keeps it current.
+
+**The other RCS repos are private too**, and anonymous fetches return 404. They are
+readable with the `gh` module and BU credentials:
 
 ```bash
 module load gh                 # from /share/module.8/utilities
 gh auth status                 # confirm a logged-in account first
-
-# read the wiki (16 pages of RCS install procedure)
-git clone https://github.com/bu-rcs/software_installation.wiki.git
-
-# or query the repo/wiki without cloning
-gh repo view bu-rcs/software_installation
-gh api repos/bu-rcs/software_installation/git/trees/master?recursive=1 --jq '.tree[].path'
+gh repo view bu-rcs/SCC-Job-Troubleshooting
 ```
-
-Verified visibility (via `gh repo view --json visibility`):
 
 | Repo | Visibility | Contains |
 |---|---|---|
-| `bu-rcs/software_installation` (+ wiki) | **private** | The install procedure, 16 wiki pages |
+| `bu-rcs/software_installation` (+ wiki) | **private** | The install procedure; read it from the clone in [wiki.md](../../../references/wiki.md) |
 | `bu-rcs/SCC-Job-Troubleshooting` (+ wiki) | **private** | Job/queue/memory/GPU troubleshooting, 20 wiki pages |
 | `bu-rcs/newpkg` | **private** | The scaffolding tool |
 | `bu-rcs/rcs_tools` | **private** | Software-catalogue generation |
 | `bu-rcs/PkgAutoTest` | public | The test harness |
 
-Clone any wiki by appending `.wiki.git`:
-
-```bash
-git clone https://github.com/bu-rcs/SCC-Job-Troubleshooting.wiki.git
-```
-
 **If `gh auth status` shows no account, stop and ask the user** rather than guessing at
-the wiki's contents — do not attempt to authenticate on their behalf. Wiki pages worth
-knowing about:
-
-| Page | Covers |
-|---|---|
-| `Home` | Quick navigation and the module install decision tree |
-| `Basics:-How-to-Install-a-Software-Module-(Basics)` | The end-to-end install procedure |
-| `Basics:-Handling-the-Installation-Request` | Ticket/request handling |
-| `Writing-Software-Tests`, `Module-Testing---Alma8` | `test.qsub` rules and examples |
-| `Installing-a-module-inside-of-a-Singularity-container` | The full container procedure  |
-| `Python-Software` | conda/venv modules, wrappers, multi-version Python libraries |
-| `Building-Software-With-CMake`, `Building-Software-With-Gnu-"configure"` | Build case studies |
-| `Lua-Module-Tricks` | Site-custom Lmod functions |
-| `Module-Installs-Into-Project-Spaces` | Private module trees under `/projectnb` |
-| `Installing-a-module-using-Spack` | Spack-based installs |
-| `Perl`, `Installing-Matlab-based-software`, `Specialty-Pages` | Language- and package-specific notes |
-| `Software-Availability-Web-Page` | How the public software catalogue is generated |
-
-And in the **`SCC-Job-Troubleshooting`** wiki, when a build or test misbehaves:
-
-| Page | Covers |
-|---|---|
-| `Process-Reaper` | Exact thresholds, `pr1.x`, reaper emails |
-| `Out-of-Memory` | Why `maxvmem` misleads; `ru_maxrss` vs `mem`; confirming an OOM kill |
-| `Common-Job-Errors` | Exit codes, `Eqw`, CRLF endings, quota failures |
-| `Queues-and-Nodes` | "no suitable queues", `qselect`, `qconf`, queue limits |
-| `GPU-Issues` | Idle-GPU reaper, exclusive-process mode, MPS, NCCL settings |
-| `MPI-Issues` | Batch-system launching, `xthi`, hybrid placement flags |
-| `CPU-Issues`, `Module-Issues` | `detect_simd()` usage, version pinning, `--ignore-cache` |
-| `I-̸-O-and-the-Fileserver`, `Network-and-File-Transfer` | Filesystem and transfer problems |
-
-## Worked examples named by the RCS wiki
-
-Useful precedents cited by the wiki rather than found by grep. **Verified locations** — most
-predate the Alma8 migration and live under `/share/pkg.7`, so read them for technique, not
-for current paths:
-
-| Package | Lives in | Illustrates |
-|---|---|---|
-| `bader/1.05` | `pkg.8` | A test comparing against reference outputs, running in `$TMPDIR` |
-| `ccache/4.6.1` | `pkg.8` | A Spack-based install |
-| `fenicsx`, `humann` | `pkg.8` + `pkg.7` | Docker → Singularity conversions |
-| `glfw/3.3.7` | `pkg.7` | A straightforward CMake build, including the `lib64` case |
-| `epic2/0.0.52` | `pkg.7` | conda env hidden behind a wrapper script |
-| `cget/0.2.0` | `pkg.7` | virtualenv behind a wrapper script |
-| `qiime2/2021.8` | `pkg.7` | conda env the user activates, with an `LmodMessage` |
-| `pytorch/1.13.1` | `pkg.7` | Libraries built for several Python versions |
-| `conn/21.a` | `pkg.7` | MATLAB toolbox via `MATLABPATH` |
-
-Search `/share/pkg.8/*/*/notes.txt` for a current-generation equivalent before copying a
-`pkg.7` recipe verbatim.
+the contents — do not attempt to authenticate on their behalf.
 
 ## Further reading
 
@@ -340,7 +279,7 @@ Search `/share/pkg.8/*/*/notes.txt` for a current-generation equivalent before c
 | <http://sccsvc.bu.edu/software/#/> | The public catalogue of installed SCC software — regenerated daily at 4am from Lmod's `spider` |
 | <https://www.bu.edu/tech/support/research/software-and-programming/software-and-applications/> | BU's software pages |
 | <https://github.com/bu-rcs/rcs_tools> | `generate_rcs_json.py`, which builds the catalogue JSON. ⚠️ **private** |
-| <https://github.com/bu-rcs/software_installation/wiki> | The RCS wiki. ⚠️ **private** — see the `gh` recipe above |
+| <https://github.com/bu-rcs/software_installation/wiki> | The RCS wiki. ⚠️ **private** — read the local clone, see [wiki.md](../../../references/wiki.md) |
 
 `module show <pkg>/<version>` and the package's `help` block are also worth reading — they
 record what the installer intended users to see.

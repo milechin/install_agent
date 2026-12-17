@@ -8,6 +8,8 @@
 > Where a convention is unevenly followed in the corpus, the measured share is given, so
 > you can weigh it honestly rather than treat every line here as universal.
 
+Where the wiki states a practice, this file points to it instead of repeating it ([wiki.md](../../../references/wiki.md) says how to read the wiki).
+
 The binding workflow rules — approve every step, write scope, no privileged installs,
 deletes need approval — are **not** here. They live in `SKILL.md` and are mandatory.
 
@@ -45,21 +47,17 @@ Thresholds and sources: [job-failures.md](../../../references/job-failures.md) a
 The compute nodes are heterogeneous. A binary tuned for the machine it was built on may
 fault on an older node.
 
-- **Use `-march=sandybridge -mtune=intel`** (or `-tp=sandybridge` for NVIDIA compilers)
-  as the portable baseline. *Used in a minority of installs* — where the installer judged portability mattered, not
-  everywhere.
-
-  This is **purely an RCS convention**: BU's public
+- **Portable baseline flags** (`-march=sandybridge -mtune=intel`, never `-march=native`), the
+  usual `CFLAGS`/`CXXFLAGS`/`CPPFLAGS`/`LDFLAGS`, and the gcc RPATH trick are on the wiki's
+  `Building-Software-With-CMake` and `Building-Software-With-Gnu-"configure"` pages, under
+  "Compiler flags". For NVIDIA compilers the equivalent is `-tp=sandybridge`. BU's public
   [compilers](https://www.bu.edu/tech/support/research/software-and-programming/programming/compilers/)
   and
   [tuning](https://www.bu.edu/tech/support/research/software-and-programming/programming/tuning-and-best-practices/)
-  pages document optimization levels (`-O0`…`-O3`, `-fast`) but give **no** architecture-flag
-  guidance at all. The rationale is recorded on the RCS wiki's Spack page: Sandy Bridge is
-  the oldest CPU generation still in the cluster, so targeting it keeps binaries runnable
-  everywhere. The same page directs `spack install <pkg> target=sandybridge`.
-- **Never use `-march=native`.** Some builds inject it themselves and it must be actively
-  suppressed — `berkeleygw/4.0` sets `CFLAGS` explicitly for exactly this reason:
-  *"Set CFLAGS otherwise fftw will sneak in a `-march=native` flag."*
+  pages document optimization levels but give **no** architecture-flag guidance.
+  Some builds inject `-march=native` themselves and it must be actively suppressed —
+  `berkeleygw/4.0` sets `CFLAGS` explicitly for exactly this reason: *"Set CFLAGS otherwise
+  fftw will sneak in a `-march=native` flag."*
 - **Give CUDA an explicit architecture list** rather than letting it detect the build
   host — `-DCMAKE_CUDA_ARCHITECTURES="60;70;80;90"`, or `-gpu=ccall` for NVHPC. Details and
   the capability table: [gpu-and-cuda.md](../../../references/gpu-and-cuda.md).
@@ -74,40 +72,26 @@ fault on an older node.
 
 ## RCS-internal tools (`rcstools` category)
 
-RCS tools (`projinfo`, `pkgautotest`, `module_check`, etc. — `ls /share/module.8/rcstools`) are published
-under `/share/module.8/rcstools/` rather than the standard category directories,
-but `newpkg` does not accept `rcstools` as a category — it is not in the 12-item
-list. The workaround:
-
-1. Use `utilities` as the category when running `newpkg`.
-2. After scaffolding, edit the generated `modulefile.lua` to correct:
-   ```lua
-   whatis("Categories:   rcstools")
-   ```
-3. Publish the symlink to `/share/module.8/rcstools/<name>/` rather than
-   `/share/module.8/utilities/<name>/`.
-
-The directory layout and permissions for `rcstools` modules follow the same
-`/share/pkg.8/<name>/<version>/` structure as all other modules.
+`newpkg` does not accept `rcstools` as a category. The workaround is on the wiki, in step 12
+of `Basics: How to Install a Software Module (Basics)`: scaffold with `utilities`, correct
+the `whatis("Categories: ...")` line, and publish the symlink under
+`/share/module.8/rcstools/<name>/`. `rcstools` is not on the default `MODULEPATH`.
 
 ## Modulefile
 
-- **Set the full `SCC_<PKG>_*` set that applies**, uncommenting the template's
-  placeholders for whatever the package actually provides and deleting the rest. Other
-  packages' builds link through these variables — an incomplete set makes this package
-  hard to depend on. Naming and the template block: [lmod.md](../../../references/lmod.md).
+The `SCC_<PKG>_*` set, the `lib64` change, the license/examples/data variables and the run-time
+environment variables are in step 8 of the wiki's Basics page; the variable table is on
+`Lmod-and-the-SCC-Module-Tree`.
+
 - **Prepend dependency library directories**, not just the package's own — if the binary
   links an SCC-installed library, its `lib` dir belongs on `LD_LIBRARY_PATH`.
   `palm/25.10/modulefile.lua` is the worked example.
-- **Replace `<<Place Long Description of Package Here>>`** in the generated `help` block.
 - **Declare real prereqs** at `newpkg` time so the generated guard is meaningful.
 - For a conda-env install, **set `CONDA_ENVS_PATH`** so users can `conda activate` by
   bare name. Example: `/share/pkg.8/tesmall/2.0.8/modulefile.lua`.
-- **Create env vars for the license file, examples and data files** when the package has
-  them — these are easy to skip and are part of why the `SCC_*` set exists.
 - **Prefer `is_ondemand()` over hardcoded hostname checks.** The generated prereq guard
   still compares against `scc-ondemand1`/`scc-ondemand2` literally; the site function also
-  covers `scc-test-pub`. See [lmod.md](../../../references/lmod.md).
+  covers `scc-test-pub`. See [lmod.md](../../../references/lmod.md) and the wiki's `Lua-Module-Tricks`.
 
 ## Man pages
 
@@ -120,14 +104,9 @@ cd $INSTALL_DIR && ln -s share/man man
 
 ## Python and conda
 
-- **Prefer a virtualenv over a conda environment** whenever the module exists to provide
-  programs rather than importable libraries — venvs install faster and are less intrusive.
-  Conda is for cases where upstream provides no alternative.
-- **Hide the environment behind a wrapper script** when the module provides executables, so
-  users don't have to activate anything. Name the wrapper exactly like the program, with no
-  `.sh` extension. Where activation cannot be hidden, print an `LmodMessage` on load
-  telling the user what to run (`qiime2/2021.8`).
-- Shape and worked examples: [install-styles.md](install-styles.md).
+Venv over conda for programs, wrapper scripts named like the program, and the `LmodMessage`
+fallback are documented on the wiki's `Python-Software` page. Shape and worked examples:
+[install-styles.md](install-styles.md).
 
 ## Licenses
 
@@ -142,14 +121,7 @@ For a container, the license usually has to be extracted from inside the image �
 ## Permissions
 
 Installed files should be world-readable and owner-writable, executables
-world-executable:
-
-```bash
-chmod -R u=rwX,go=rX $INSTALL_DIR
-chmod -R a+X $INSTALL_DIR/bin
-```
-
-(`X` sets the execute bit only on directories and already-executable files.)
+world-executable. The commands are in step 6 of the wiki's Basics page.
 
 Honest note on prevalence: **almost no notes record a recursive permission command**, and
 the `chmod` calls that do appear are mostly `chmod +x` on individual wrapper scripts.
@@ -200,29 +172,21 @@ Structure and the four `MODULE_DIR`/`INSTALL_DIR`/`SRC_DIR`/`BUILD_DIR` variable
 
 ## Testing
 
-- **Fill in `test/test.qsub`** rather than leaving the `xyz/0.0.0` template stub. It must
-  print the literal word `Passed` and nothing else on success — PkgAutoTest fails a test
-  that emits any other line. See [testing-and-promotion.md](testing-and-promotion.md).
-- **Test through the staging tree** (`module use /share/module.8/test`) before promoting,
-  so the module is exercised the way a user will load it.
+The `test.qsub` rules, helper scripts and what PkgAutoTest checks are on the wiki's
+`Writing-Software-Tests`; testing through the staging tree is step 11 of the Basics page.
+Two practices from this file's own corpus reading:
+
 - **Partial test-suite failures may be accepted** when they are understood — timeouts,
   missing optional data files, known upstream bugs. Record which tests failed and why the
   failure is acceptable. Do not quietly drop them.
-- Reuse the assertion helpers symlinked into `test/doc/` rather than writing new ones.
+- **Fill in `test/test.qsub`** rather than leaving the `xyz/0.0.0` template stub.
 
 ## Containers
 
-- **Build on `scc-i01` or `scc-i02`** — the only nodes where `--fakeroot` is enabled — and
-  stage in `/scratch/$USER/<pkg>`, not in the package directory.
-- **Clean up afterwards.** RCS flags this the *most important* post-install step:
-  `rm -rf /scratch/$USER` and `rm -f ~/.singularity`. Images and sandboxes are multi-GB and
-  `~/.singularity` will otherwise consume the 10 GB home quota.
-- **Copy only the finished `.sif` into `$INSTALL_DIR/bin`.** The `.def` file belongs in
-  `DIST/`, the license in `install/`.
-- **Ship a wrapper script per user-facing executable** in `$INSTALL_DIR/bin` — a
-  `#!/bin/bash -l` shim that execs the container — so users run a normal command rather
-  than a `singularity` invocation. Printing a one-line notice that the tool runs in a
-  container is common practice.
+Where to build, where each file goes, cleanup and the wrapper script are on the wiki's
+`Installing-a-module-inside-of-a-Singularity-container`. One practice that page does not
+state:
+
 - **Prefer `scc-singularity` over raw `singularity`** for `exec`/`run`/`shell`: it
   supplies the SCC bind list, `-e`, `--nv` on GPU nodes, and the six forwarded
   environment variables. Use `--scc-preview` to see the command it would run. Older notes
@@ -247,7 +211,7 @@ closest thing to an authority is the corpus itself and the RCS wiki:
 | Question | Where |
 |---|---|
 | Do installs actually follow this? | the recipes in [finding-prior-installs.md](finding-prior-installs.md) |
-| What does RCS say in its own words? | `bu-rcs/software_installation` wiki (private — `gh` recipe in the same file) |
+| What does RCS say in its own words? | the wiki clone — [wiki.md](../../../references/wiki.md) |
 | Is this convention still current? | prefer recent `notes.txt` files; conventions drift |
 
 ## Further reading
