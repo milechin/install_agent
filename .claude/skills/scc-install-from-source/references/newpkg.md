@@ -76,8 +76,10 @@ them in fixed order:
 <os-tag>, <category>, <your remaining keywords>
 ```
 
-so `alma8` is the first keyword and the category the second, in every generated
-modulefile. The whole string is lowercased. This is the origin of the `alma8` keyword
+so `alma8` is the first keyword and the category the second — **when the prompt is
+answered interactively and the default accepted or edited.** That list is only the `-i`
+default of the prompt; a piped line replaces it (see the scripted-feed gotchas
+below). The whole string is lowercased. This is the origin of the `alma8` keyword
 seen throughout `/share/module.8`.
 
 `newpkg` is **interactive** (`read -e -p`, with `-i` defaults). A non-interactive feed
@@ -195,44 +197,39 @@ url:               "https://www.htslib.org/"
 keywords:          "alma8, bioinformatics, samtools, sequencing, bam, sam"
 ```
 
-**`run_newpkg.sh`** (shared driver at `tools/run_newpkg.sh` — kept under version control):
+**`run_newpkg.sh`** is the driver, at `tools/run_newpkg.sh`. Read it rather than a
+copy here — a pasted listing goes stale. It reads the yaml, feeds `newpkg` the seven
+answers in prompt order, and handles the cases below.
 
-```bash
-#!/bin/bash -l
-# Parse module_input.yaml and feed values to newpkg in prompt order.
-# Usage: bash run_newpkg.sh /absolute/path/to/module_input.yaml
+**Known gotchas:**
 
-YAML="${1:-module_input.yaml}"
-[ -f "$YAML" ] || { echo "Error: $YAML not found"; exit 1; }
-
-parse() { grep "^$1:" "$YAML" | sed 's/^[^:]*:[[:space:]]*//' | tr -d '"'; }
-
-module load newpkg
-cd /share/pkg.8    # newpkg bakes $PWD into the generated paths
-
-{ parse module_name; parse version; parse category; parse short_description;
-  parse prereqs; parse url; parse keywords; } | newpkg
-```
-
-**Two known gotchas:**
-
-1. **Pass an absolute path.** The script does `cd /share/pkg.8` before calling
-   `parse`, so a relative path like `module_input.yaml` resolves against
-   `/share/pkg.8` and fails. Always invoke as:
+1. **Pass an absolute path.** The script `cd`s to the package root before calling
+   `parse`, so a relative yaml path resolves against that root and fails:
    ```bash
    bash run_newpkg.sh /absolute/path/to/module_input.yaml
    ```
 
-2. **`rcstools` is not an accepted category.** The 12-item category list does
-   not include `rcstools` or `test`. `run_newpkg.sh` handles this automatically:
-   it detects a non-permitted category, scaffolds with `utilities`, then patches
-   `whatis("Categories: ...")` back to the real value in the generated
-   `modulefile.lua`. No manual fix needed. See also: `rcs-conventions.md`.
+2. **Keywords are not rewritten on a piped run.** `get_keywords` builds
+   `<os-tag>, <category>, ...` only as the `-i` *default* shown at the prompt; a piped
+   line replaces it (`newpkg` line 247). So the yaml `keywords` must itself start with
+   `alma8, <category>`, or the generated `whatis("Keywords: ...")` lacks them.
+   `run_newpkg.sh` warns if `alma8` is missing.
+
+3. **Outside `/share/pkg.8`, `newpkg` asks a prompt first.** `check_sharepkg` runs
+   before the name prompt and reads `Continue? <y/N>` whenever `$PWD` is not the real
+   `/share/pkg.8`. A piped feed without a leading `y` loses its first answer to that
+   prompt and every later one shifts. Set `PKG_ROOT=$SANDBOX/pkg.8` for a practice run;
+   the script then feeds the `y` itself. (`PKG_ROOT` defaults to `/share/pkg.8`.)
+
+4. **`rcstools` is not an accepted category.** The 12-item category list does not
+   include `rcstools` or `test`. The script scaffolds with `utilities` and patches
+   `whatis("Categories: ...")` back to the real value in `modulefile.lua`. See also:
+   `rcs-conventions.md`.
 
 Verify the piped feed succeeded by confirming the directory was created:
 
 ```bash
-ls /share/pkg.8/<pkg>/<version>/   # DIST build install src test notes.txt modulefile.lua
+ls $PKG_ROOT/<pkg>/<version>/   # DIST build install src test notes.txt modulefile.lua
 ```
 
 ## Ask the tool

@@ -11,6 +11,8 @@ version:            "1.23"
 category:           "bioinformatics"
 short_description:  "Tools for manipulating next-generation sequencing data"
 url:                "https://www.htslib.org/"
+# keywords: must start "alma8, <category>, ..." — the piped value replaces
+# newpkg's default, which is what would otherwise have added both.
 keywords:           "alma8, bioinformatics, samtools, sequencing, bam, sam"
 
 # --- Prerequisites ---
