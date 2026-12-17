@@ -9,7 +9,7 @@
 # Exit codes:  0 ok / up to date    1 clone is BEHIND the remote
 #              2 not cloned yet     3 error (token, network, 403/404)
 #
-# Token (optional while the wiki is public; used only if the file exists): a fine-grained PAT (bu-rcs/software_installation, Contents: Read-only) read from
+# Token (required; the wiki is private): a fine-grained PAT (bu-rcs/software_installation, Contents: Read-only) read from
 # $WIKI_TOKEN_FILE (default ~/.config/install_agent/wiki-token, mode 600). It is never an
 # argument, never printed, and never written to .git/config: git receives it through
 # GIT_CONFIG_* environment variables only.
@@ -32,9 +32,7 @@ cloned() { [ -d "$WIKI_DIR/.git" ]; }
 # Load the token into git's environment (never into argv).
 load_token() {
     export GIT_TERMINAL_PROMPT=0
-    # The wiki is public today: with no token file, go anonymous.
-    [ -e "$WIKI_TOKEN_FILE" ] || return 0
-    [ -r "$WIKI_TOKEN_FILE" ] || die "token file not readable: $WIKI_TOKEN_FILE"
+    [ -r "$WIKI_TOKEN_FILE" ] || die "token file not readable: $WIKI_TOKEN_FILE (the wiki is private; see header)"
     local mode
     mode=$(stat -c %a "$WIKI_TOKEN_FILE")
     case "$mode" in
@@ -51,10 +49,19 @@ load_token() {
     unset tok b64
 }
 
+# Network git runs with no ambient credentials (stored logins, ~/.netrc, askpass helpers,
+# global config), so only the token above can authenticate. Local git commands are unaffected.
+ISO_HOME=$(mktemp -d) || die "mktemp failed"
+trap 'rm -rf "$ISO_HOME"' EXIT
+isolated_git() {
+    env -u GIT_ASKPASS -u SSH_ASKPASS HOME="$ISO_HOME" GIT_CONFIG_NOSYSTEM=1 \
+        GIT_CONFIG_GLOBAL=/dev/null git -c credential.helper= "$@"
+}
+
 # Run a git network command; on failure explain the likely causes without echoing secrets.
 net_git() {
     local out rc
-    out=$(git "$@" 2>&1); rc=$?
+    out=$(isolated_git "$@" 2>&1); rc=$?
     if [ $rc -ne 0 ]; then
         echo "wiki-sync: git ${*:1:3} failed (exit $rc)" >&2
         echo "$out" | sed -E 's#(Authorization: [A-Za-z]+ )[^ ]+#\1***#' >&2
