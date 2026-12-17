@@ -45,7 +45,7 @@ conda activate <prefix>/<envname>
 conda install -y -c conda-forge -c bioconda <pkgs>
 ```
 
-Three facts specific to this shape:
+Five facts specific to this shape:
 
 - **`--prefix` vs `--name`.** `--name` resolves against the `envs_dirs` configured in
   `.condarc` (`conda config --show envs_dirs`), which point into the user's own space.
@@ -56,6 +56,19 @@ Three facts specific to this shape:
 - **A conda env can leak into other loaded modules** (notably `python3`). Two documented
   shapes: tell the user to activate it explicitly with an `LmodMessage` in the modulefile
   (`qiime2/2021.8`), or hide it behind a wrapper script (`epic2/0.0.52` — see below).
+- **The prefix is baked into the environment, so it cannot be moved.** Console-script
+  shebangs name the interpreter by absolute path: `head -1
+  /share/pkg.8/fsl/6.0.7.8/install/bin/2to3` is
+  `#!/share/pkg.8/fsl/6.0.7.8/install/bin/python3.11`. A venv does the same
+  (`head -1 /share/pkg.8/boltz/0.4.1/install/boltz_env/bin/pip`). An environment built
+  under a sandbox or any other path cannot be copied to its final location; it has to be
+  rebuilt there, so a rehearsal elsewhere validates the procedure, not the artifact.
+- **The user's site-packages come ahead of the environment's own.** With a user site
+  directory present (`~/.local/lib/pythonX.Y/site-packages`, or wherever `PYTHONUSERBASE`
+  points), a conda environment's `sys.path` lists it first, so a stray `pip install --user`
+  package silently overrides what the environment provides. `PYTHONNOUSERSITE=1` removes it
+  (checked with `miniconda/23.11.0`'s interpreter). `grep -lI PYTHONNOUSERSITE
+  /share/pkg.8/*/*/modulefile.lua` shows whether any existing module sets it.
 
 The package cache runs to multiple GB, and `CONDA_PKGS_DIRS` is how it is kept out of
 `$HOME`. This is not tidiness: BU's storage documentation names `~/.cache` and `~/.local` —
@@ -158,6 +171,8 @@ Task-specific notes for the install workflow — the facts above stand on their 
   `R CMD INSTALL -l $INSTALL_DIR`.
 - **The modulefile must set `CONDA_ENVS_PATH`** for a conda-env package, or users cannot
   `conda activate` by bare name.
+- **Build the environment at its final path** — never in a sandbox and copy it across
+  (shebangs, above).
 - **Wrapper scripts go in `$INSTALL_DIR/bin`**, one per user-facing executable, so the
   environment stays hidden. Container installs use the same shape around a `.sif` —
   [containers-singularity.md](containers-singularity.md).
@@ -201,6 +216,11 @@ grep -lI 'CONDA_ENVS_PATH' */*/notes.txt          # which installs set it, and h
 ls /share/pkg.7/scc_module_package/python/sitecustomize.py
 module avail python3; module avail miniconda; module avail R
 grep -lI 'CONDA_ENVS_PATH' /share/pkg.8/*/*/modulefile.lua       # precedents
+head -1 /share/pkg.8/fsl/6.0.7.8/install/bin/2to3                 # shebang = the install prefix (conda)
+head -1 /share/pkg.8/boltz/0.4.1/install/boltz_env/bin/pip        # same for a venv
+/share/pkg.8/miniconda/23.11.0/install/bin/python -c 'import site; print(site.ENABLE_USER_SITE)'                       # True
+PYTHONNOUSERSITE=1 /share/pkg.8/miniconda/23.11.0/install/bin/python -c 'import site; print(site.ENABLE_USER_SITE)'    # False
+grep -lI 'PYTHONNOUSERSITE' /share/pkg.8/*/*/modulefile.lua       # modules that set it
 ```
 
 ## Further reading
