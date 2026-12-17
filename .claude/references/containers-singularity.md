@@ -63,6 +63,23 @@ required to interact with modules and other SCC provided features" — so
 `scc-singularity myshell <image>` is the way to get an interactive shell that behaves like
 an SCC login shell.
 
+**6. It does not quote arguments.** The loop over `@ARGV` appends each argument to one
+string, which is handed to `system()`, so the shell re-splits it. `--scc-preview` shows
+the result:
+
+```
+$ scc-singularity --scc-preview exec x.sif echo "a b" "it's"
+/usr/bin/singularity exec -e  -B /share ... x.sif echo a b it's
+```
+
+The quotes are gone; an argument with a space becomes two, and an apostrophe is left for
+the shell to parse.
+
+**7. It discards the exit status.** The last statement is `system($singularity_command);`
+with no `exit` after it, so the script ends 0 whatever ran. `scc-singularity exec <img>
+false` returns 0, and so does pointing it at an image that does not exist, where plain
+`singularity` exits 255.
+
 A `%setup` section may need to create mount points that don't exist in the base image —
 BU's building page calls out `/scratch` specifically:
 
@@ -262,6 +279,14 @@ Task-specific notes for the install workflow — the facts above stand on their 
   RCS flags the cleanup as the most important post-install step.
 - **Ship a wrapper per user-facing executable**, named like the program with no `.sh`. The
   pattern is in [language-ecosystems.md](language-ecosystems.md).
+- **A wrapper around `scc-singularity` cannot rely on its exit status or its argument
+  handling** (facts 6 and 7 above). Take both from the generated command instead: run the
+  first line of `scc-singularity --scc-preview exec <img> <cmd> <args>` yourself, with each
+  argument pre-quoted (`printf '%q'`). Checked on a real image: `false` through
+  `scc-singularity exec` returns 0, through the preview line it returns 1; arguments with
+  spaces survive only the pre-quoted preview form. The same blind spot applies to a
+  `test.qsub` that checks `$?` around the container — it passes whatever happens, so prove
+  the check can fail before trusting it.
 - **Extract the license from inside the image** when upstream ships no separate copy.
 - Container installs are a minority of the corpus — find them with the recipe in
   [finding-prior-installs.md](../skills/scc-install-from-source/references/finding-prior-installs.md).
@@ -289,6 +314,8 @@ grep -n 'scc_help\|@dirs\|preserve_env_vars' /usr/local/bin/scc-singularity   # 
 grep -n 'cleanenv\|use_nvidia\|bind_string' /usr/local/bin/scc-singularity   # -e / --nv / bind injection
 singularity build --help | grep -E 'fakeroot|sandbox'
 scc-singularity --scc-preview exec /path/to/image.sif true   # see the generated command
+scc-singularity --scc-preview exec /path/to/image.sif echo "a b" | head -1   # args come back unquoted
+tail -n 8 /usr/local/bin/scc-singularity        # last statement is system(...); no exit follows it
 grep -lIi -e 'singularity build' -e 'singularity pull' -e 'singularity exec' \
           -e 'singularity run' -e 'singularity shell' -e 'scc-singularity' \
           /share/pkg.8/*/*/notes.txt | wc -l
