@@ -277,6 +277,8 @@ if [ -r "$NP" ]; then
   assert_fail "warns when \$PWD is not the package root" "newpkg.md" \
     "grep -q 'We are not in' '$NP'"
   assert_fail "package dir created mode 775" "newpkg.md" "grep -q 'mkdir -m 775' '$NP'"
+  assert_fail "version dir is a plain mkdir (mode comes from umask)" "scc-environment.md" \
+    "grep -q 'mkdir \"\$package_name/\$package_version\"' '$NP' && ! grep -q 'mkdir -m.*package_version' '$NP'"
   assert_fail "apps group gets setgid on the package dir" "newpkg.md" \
     "grep -q 'chmod g+s' '$NP'"
   assert_fail "creates DIST/build/install/src/test" "newpkg.md" \
@@ -341,6 +343,9 @@ if [ -r "$SCCSING" ]; then
     "grep -q 'dev/nvidia' '$SCCSING'"
   assert_fail "myshell maps to the SGE login shell" "containers-singularity.md" \
     "grep -q 'etc/sge/shell' '$SCCSING'"
+  # Read, never provoked: nothing after system() calls exit, so the status is discarded.
+  assert_fail "container exit status is discarded (no exit after system())" "containers-singularity.md" \
+    "awk '/system\\(/{f=1} f && /exit/{bad=1} END{exit bad}' '$SCCSING'"
 else
   skip "scc-singularity unreadable" "containers-singularity.md"
 fi
@@ -388,6 +393,19 @@ assert_fail "palm/25.10 worked example intact" "scc-environment.md" \
 assert_fail "package dirs contain DIST/src/build/install/test" "scc-environment.md" \
   "for d in DIST src build install test; do [ -d /share/pkg.8/palm/25.10/\$d ] || exit 1; done"
 
+head2 "Tier B — Python environments (language-ecosystems.md)"
+CONDAPY=/share/pkg.8/miniconda/23.11.0/install/bin/python
+assert_fail "a conda install's script shebang is its own install prefix" "language-ecosystems.md" \
+  "head -1 /share/pkg.8/fsl/6.0.7.8/install/bin/2to3 | grep -qF '#!/share/pkg.8/fsl/6.0.7.8/install/'"
+assert_fail "a venv install's script shebang is its own install prefix" "language-ecosystems.md" \
+  "head -1 /share/pkg.8/boltz/0.4.1/install/boltz_env/bin/pip | grep -qF '#!/share/pkg.8/boltz/0.4.1/install/'"
+if [ -x "$CONDAPY" ]; then
+  assert_fail "user site is on by default and PYTHONNOUSERSITE=1 turns it off" "language-ecosystems.md" \
+    "[ \"\$($CONDAPY -c 'import site; print(site.ENABLE_USER_SITE)')\" = True ] && [ \"\$(PYTHONNOUSERSITE=1 $CONDAPY -c 'import site; print(site.ENABLE_USER_SITE)')\" = False ]"
+else
+  skip "miniconda/23.11.0 python not found" "language-ecosystems.md"
+fi
+
 head2 "Tier B — documentation sources (job-failures.md)"
 assert_fail "man accounting documents maxvmem" "job-failures.md" "man accounting 2>/dev/null | grep -q maxvmem"
 assert_fail "man qacct does NOT document maxvmem" "job-failures.md" "! man qacct 2>/dev/null | grep -q maxvmem"
@@ -406,6 +424,9 @@ head2 "Tier B — scc-singularity generated command (containers-singularity.md)"
 if command -v scc-singularity >/dev/null 2>&1; then
   PREVIEW=$(scc-singularity --scc-preview exec /nonexistent.sif true 2>&1 || true)
   NOLOCAL=$(scc-singularity --nolocal --scc-preview exec /nonexistent.sif true 2>&1 || true)
+  PREVQ=$(scc-singularity --scc-preview exec /nonexistent.sif echo "a b" 2>&1 | head -1 || true)
+  assert_fail "preview shows arguments unquoted (quotes are lost)" "containers-singularity.md" \
+    "grep -qE 'sif echo a b *\$' <<< \"\$PREVQ\""
   assert_fail "--scc-preview does not execute" "containers-singularity.md" \
     "grep -q 'not executed' <<< \"\$PREVIEW\""
   assert_fail "generated command binds /share" "containers-singularity.md" \
