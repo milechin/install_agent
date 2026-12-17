@@ -291,6 +291,14 @@ answered here, rather than guessing.
 - No prior version? Find packages that solved the same problem — same build
   system, same dependency, same install style.
 - Find the upstream source URL and the target version's tarball.
+- **Read the upstream build documentation before proposing anything** — the
+  project's build/install page, or `INSTALL` / `BUILD.md` in the source tree. Pull
+  out: required and optional dependencies with minimum versions; the build system
+  and its minimum version; the exact tarball name and extension (`.tar.gz` /
+  `.tar.xz` / `.tar.bz2` / `.zip`); build-time-only tools; glibc or platform
+  requirements; the license file; and any shipped example inputs worth reusing as
+  tests. Doing this first surfaces a missing dependency or a wrong tarball URL
+  before a build fails on it. Summarize what you found in the proposal.
 - **Compiler choice:** follow what the prior `notes.txt` / upstream docs specify.
   If unspecified, default to the **system gcc**. Discover toolchains and
   dependency modules with `module avail <name>` / `module spider <name>`.
