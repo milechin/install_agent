@@ -168,6 +168,9 @@ Notes for practice mode:
 - The write-scope rule still applies, scoped to the sandbox package dir; the
   sandbox `module.8` symlinks are the only "out-of-scope" writes and are safe to
   approve since they live in the sandbox.
+- A conda or venv environment built in the sandbox **cannot be promoted**: its
+  shebangs hardcode the sandbox path (`.claude/references/language-ecosystems.md`). A
+  practice run of such an install validates the procedure, not the artifact.
 - Default is **production** (`/share/...`). Only use sandbox roots when the user
   asks for a practice/dry run.
 
@@ -299,6 +302,15 @@ answered here, rather than guessing.
   requirements; the license file; and any shipped example inputs worth reusing as
   tests. Doing this first surfaces a missing dependency or a wrong tarball URL
   before a build fails on it. Summarize what you found in the proposal.
+- **Confirm the requested version exists before going further.** A version in a request
+  is someone's paraphrase, not a fact. Reconcile it against upstream — tags and releases
+  are different things, so a version can be tagged with no release page — and against the
+  channel you would install from (PyPI, conda-forge/bioconda, CRAN may not carry what
+  upstream does, in either direction). Per GitHub's REST API docs, `/releases/latest` is
+  the most recent non-prerelease by *creation date*, which is not necessarily the highest
+  version: read the full `/releases` and `/tags` lists. If the version is a pre-release or
+  is missing from the place you would install it from, stop and take it back to the user
+  before proposing anything.
 - **Compiler choice:** follow what the prior `notes.txt` / upstream docs specify.
   If unspecified, default to the **system gcc**. Discover toolchains and
   dependency modules with `module avail <name>` / `module spider <name>`.
