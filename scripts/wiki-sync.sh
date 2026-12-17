@@ -6,6 +6,9 @@
 #   wiki-sync.sh status   compare local HEAD with the remote HEAD (git ls-remote)
 #   wiki-sync.sh update   clone if missing, else fast-forward; list the pages that changed
 #
+# Add --as-me to status/update to authenticate with YOUR stored git login instead of the token
+# file. It refuses to run without a terminal, so it is meant for you, not for the agent.
+#
 # Exit codes:  0 ok / up to date    1 clone is BEHIND the remote
 #              2 not cloned yet     3 error (token, network, 403/404)
 #
@@ -25,12 +28,24 @@ STALE_DAYS="${STALE_DAYS:-30}"
 
 die() { echo "wiki-sync: $*" >&2; exit 3; }
 
-usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-3}"; }
+usage() { sed -n '2,20p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-3}"; }
 
 cloned() { [ -d "$WIKI_DIR/.git" ]; }
 
 # Load the token into git's environment (never into argv).
+AUTH=token
+for a in "${@:2}"; do
+    case "$a" in
+        --as-me) AUTH=me ;;
+        *) echo "wiki-sync: unknown option: $a" >&2; exit 3 ;;
+    esac
+done
+
 load_token() {
+    if [ "$AUTH" = me ]; then
+        [ -t 0 ] && [ -t 1 ] || die "--as-me needs an interactive terminal; run it yourself, not via the agent"
+        return 0
+    fi
     export GIT_TERMINAL_PROMPT=0
     [ -r "$WIKI_TOKEN_FILE" ] || die "token file not readable: $WIKI_TOKEN_FILE (the wiki is private; see header)"
     local mode
@@ -54,6 +69,7 @@ load_token() {
 ISO_HOME=$(mktemp -d) || die "mktemp failed"
 trap 'rm -rf "$ISO_HOME"' EXIT
 isolated_git() {
+    if [ "$AUTH" = me ]; then git "$@"; return; fi
     env -u GIT_ASKPASS -u SSH_ASKPASS HOME="$ISO_HOME" GIT_CONFIG_NOSYSTEM=1 \
         GIT_CONFIG_GLOBAL=/dev/null git -c credential.helper= "$@"
 }
