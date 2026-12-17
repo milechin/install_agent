@@ -102,9 +102,8 @@ actually run and approved, in order, from `cd <PKG_ROOT>/<name>/<version>/DIST` 
 - If `reference_test_dir` is set, copy its contents into `test/` and update the
   `module load` line to the new `<name>/<version>`; otherwise write `test.qsub` from
   scratch.
-- `verify_cmd` is a good test 1 (binary runs, exit code). Remaining tests, the
-  `Passed` / `Error` stdout rule, and the `test #N of $TOTAL_TESTS` stderr format:
-  `references/testing-and-promotion.md`.
+- `verify_cmd` is a good test 1 (binary runs, exit code). Remaining tests and the
+  `Passed` / `Error` stdout rule: `references/testing-and-promotion.md`.
 ---
 
 ## Further reading
