@@ -1,0 +1,134 @@
+#!/usr/bin/env bash
+# wiki-sync.sh — keep a local, read-only clone of the bu-rcs/software_installation wiki
+# and report whether it is out of date.
+#
+#   wiki-sync.sh info     local commit hash/date only (no token, no network)
+#   wiki-sync.sh status   compare local HEAD with the remote HEAD (git ls-remote)
+#   wiki-sync.sh update   clone if missing, else fast-forward; list the pages that changed
+#
+# Exit codes:  0 ok / up to date    1 clone is BEHIND the remote
+#              2 not cloned yet     3 error (token, network, 403/404)
+#
+# Token (optional while the wiki is public; used only if the file exists): a fine-grained PAT (bu-rcs/software_installation, Contents: Read-only) read from
+# $WIKI_TOKEN_FILE (default ~/.config/install_agent/wiki-token, mode 600). It is never an
+# argument, never printed, and never written to .git/config: git receives it through
+# GIT_CONFIG_* environment variables only.
+#
+# Scope: writes only inside $WIKI_DIR. Never pushes, resets, or deletes.
+
+set -u
+
+WIKI_URL="${WIKI_URL:-https://github.com/bu-rcs/software_installation.wiki.git}"
+WIKI_DIR="${WIKI_DIR:-/projectnb/dvm-rcs/projects/git/software_installation.wiki}"
+WIKI_TOKEN_FILE="${WIKI_TOKEN_FILE:-$HOME/.config/install_agent/wiki-token}"
+STALE_DAYS="${STALE_DAYS:-30}"
+
+die() { echo "wiki-sync: $*" >&2; exit 3; }
+
+usage() { sed -n '2,17p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-3}"; }
+
+cloned() { [ -d "$WIKI_DIR/.git" ]; }
+
+# Load the token into git's environment (never into argv).
+load_token() {
+    export GIT_TERMINAL_PROMPT=0
+    # The wiki is public today: with no token file, go anonymous.
+    [ -e "$WIKI_TOKEN_FILE" ] || return 0
+    [ -r "$WIKI_TOKEN_FILE" ] || die "token file not readable: $WIKI_TOKEN_FILE"
+    local mode
+    mode=$(stat -c %a "$WIKI_TOKEN_FILE")
+    case "$mode" in
+        600|400) ;;
+        *) die "token file mode is $mode; run: chmod 600 $WIKI_TOKEN_FILE" ;;
+    esac
+    local tok b64
+    tok=$(tr -d '[:space:]' < "$WIKI_TOKEN_FILE")
+    [ -n "$tok" ] || die "token file is empty: $WIKI_TOKEN_FILE"
+    b64=$(printf 'x-access-token:%s' "$tok" | base64 -w0)
+    export GIT_CONFIG_COUNT=1
+    export GIT_CONFIG_KEY_0=http.extraHeader
+    export GIT_CONFIG_VALUE_0="Authorization: Basic $b64"
+    unset tok b64
+}
+
+# Run a git network command; on failure explain the likely causes without echoing secrets.
+net_git() {
+    local out rc
+    out=$(git "$@" 2>&1); rc=$?
+    if [ $rc -ne 0 ]; then
+        echo "wiki-sync: git ${*:1:3} failed (exit $rc)" >&2
+        echo "$out" | sed -E 's#(Authorization: [A-Za-z]+ )[^ ]+#\1***#' >&2
+        cat >&2 <<'EOF'
+wiki-sync: likely causes:
+  - 401/403: token expired, wrong scope, or the bu-rcs org has not approved fine-grained tokens
+  - 404:     token cannot see the repo, or the wiki has no pages yet (no .wiki.git exists)
+  - network: this node cannot reach github.com
+  - If Contents:Read cannot read wikis, a classic token with 'repo' scope is the fallback.
+EOF
+        return 3
+    fi
+    printf '%s\n' "$out"
+}
+
+local_head() { git -C "$WIKI_DIR" rev-parse HEAD; }
+
+cmd_info() {
+    cloned || { echo "NOT CLONED ($WIKI_DIR)"; exit 2; }
+    git -C "$WIKI_DIR" log -1 --format='wiki commit %h, committed %cd' --date=short
+    local fh="$WIKI_DIR/.git/FETCH_HEAD" now mt
+    [ -e "$fh" ] || fh="$WIKI_DIR/.git/HEAD"   # fresh clone: HEAD mtime = clone time
+    if [ -e "$fh" ]; then
+        now=$(date +%s); mt=$(stat -c %Y "$fh")
+        echo "last fetched $(( (now - mt) / 86400 )) day(s) ago"
+    else
+        echo "last fetched: unknown"
+    fi
+}
+
+cmd_status() {
+    cloned || { echo "NOT CLONED ($WIKI_DIR)"; exit 2; }
+    load_token
+    local remote local_h out
+    out=$(net_git ls-remote "$WIKI_URL" HEAD) || exit 3
+    remote=$(printf '%s\n' "$out" | awk 'NR==1{print $1}')
+    [ -n "$remote" ] || die "remote returned no HEAD (empty wiki?)"
+    local_h=$(local_head)
+    if [ "$remote" = "$local_h" ]; then
+        echo "UP-TO-DATE (${local_h:0:7})"
+        exit 0
+    fi
+    echo "BEHIND (local ${local_h:0:7}, remote ${remote:0:7}) — run: $0 update"
+    exit 1
+}
+
+cmd_update() {
+    load_token
+    if ! cloned; then
+        [ -e "$WIKI_DIR" ] && die "$WIKI_DIR exists but is not a git clone; refusing to touch it"
+        mkdir -p "$(dirname "$WIKI_DIR")" || die "cannot create parent of $WIKI_DIR"
+        net_git clone --quiet "$WIKI_URL" "$WIKI_DIR" >/dev/null || exit 3
+        echo "CLONED $(local_head | cut -c1-7) -> $WIKI_DIR"
+        exit 0
+    fi
+    local old new
+    old=$(local_head)
+    net_git -C "$WIKI_DIR" fetch --quiet origin >/dev/null || exit 3
+    git -C "$WIKI_DIR" merge --ff-only --quiet FETCH_HEAD >/dev/null 2>&1 \
+        || die "cannot fast-forward (local changes or diverged history); resolve by hand in $WIKI_DIR"
+    new=$(local_head)
+    if [ "$old" = "$new" ]; then
+        echo "UP-TO-DATE (${new:0:7}); nothing changed"
+        exit 0
+    fi
+    echo "UPDATED ${old:0:7} -> ${new:0:7}; pages changed:"
+    git -C "$WIKI_DIR" log --stat --format='  %h %cd %s' --date=short "$old..$new"
+    exit 0
+}
+
+case "${1:-}" in
+    info)   cmd_info ;;
+    status) cmd_status ;;
+    update) cmd_update ;;
+    -h|--help|help) usage 0 ;;
+    *) usage 3 ;;
+esac
