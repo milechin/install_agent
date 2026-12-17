@@ -210,7 +210,7 @@ directory; `.claude/references/X.md` means the shared general set.
 
 | File | Read it when |
 |------|--------------|
-| `wiki.md` | **Read first.** How to read the RCS installation wiki, and which page answers which question. Many procedures now live there only. |
+| `wiki.md` | **Read first.** How to read the RCS installation wiki and find a page through the generated `wiki-index.md`. Many procedures now live there only. |
 | `scc-environment.md` | Orienting: OS, `distro` mapping, `$TMPDIR`, quotas, package-directory permissions, login vs compute nodes. |
 | `lmod.md` | Site Lmod functions (internals), module-load logging, compiler families. The module tree, categories and `SCC_<PKG>_*` are on the wiki. |
 | `sge-job-settings.md` | Reading a job and requesting resources: `NSLOTS`, `PE`, `h_rt`, `qstat`, `qconf`. |
@@ -242,11 +242,14 @@ procedures, and several references now point to it instead of repeating it. It i
 
 ## Hard preconditions (check before proposing step 1)
 
-0. **The wiki clone must exist.** Run `./scripts/wiki-sync.sh info`. If it reports no
-   clone, **stop** and tell the user: the references point to the wiki for procedures
-   they no longer carry. If the clone is old, say how old and let the user decide
-   whether to refresh it (`./scripts/wiki-sync.sh update --as-me`, run by them). Then
-   read the wiki pages that match the install (`.claude/references/wiki.md` lists them).
+0. **The wiki clone must exist, and its index must be current.** Run
+   `./scripts/wiki-sync.sh info`. If it reports no clone, **stop** and tell the user: the
+   references send you to the wiki for procedures they no longer carry. If the clone is
+   old, say how old and let the user decide whether to refresh it
+   (`./scripts/wiki-sync.sh update --as-me`, run by them). If
+   `./scripts/wiki-sync.sh index --check` exits 1, run `./scripts/wiki-sync.sh index`
+   (it only reads the clone). Then read
+   `.claude/references/wiki-index.md` and open the wiki pages that match the install.
 1. **Must be on a compute node, not a login node.** Builds never run on login
    nodes. Verify the interactive job:
    ```bash
@@ -369,8 +372,8 @@ delete rule and the `scc-build` hand-off all still apply, and the yaml's values 
 
 The resulting `/share/pkg.8/<pkg>/<version>/` — `DIST/` `src/` `build/`
 `install/` `test/` plus `notes.txt` and `modulefile.lua` — is **your writable
-scope**. What each directory is for: `references/newpkg.md` and step 4 of the wiki's Basics page
-(`.claude/references/wiki.md`).
+scope**. What each directory is for: `references/newpkg.md` and the wiki's basic install page
+(`.claude/references/wiki-index.md`).
 
 Create `install/scripts/` (inside the package dir) if the package ships a
 user-side setup script.
@@ -448,10 +451,10 @@ a visible hang for an invisible cross-OS dependency. Check with
 anything. Mechanism, reproduction and the worked comparison:
 `.claude/references/build-failures.md`.
 
-**Read the wiki page `Lmod-and-the-SCC-Module-Tree` for this step** (sections "Where software
-and modulefiles live" and "Installed does not mean available") — which tree a module comes
-from and why an install directory is not evidence that a module is published. The page
-states no counts, so there is nothing here to drift.
+**Read the wiki's page on the module tree for this step** (find it through
+`.claude/references/wiki-index.md`) — which tree a module comes from and why an install
+directory is not evidence that a module is published. The page states no counts, so
+there is nothing here to drift.
 
 ## Step 4 — Download & unpack (writes inside the package dir)
 
@@ -584,8 +587,8 @@ cd $ROOT/install && ln -s share/man man
 
 ## Step 7 — Modulefile
 
-> the wiki's `Lmod-and-the-SCC-Module-Tree` (variable naming, the `SCC_<PKG>_*` set) and
-> step 8 of its Basics page, plus `.claude/references/lmod.md` (site functions)
+> the wiki's module-tree page (variable naming, the `SCC_<PKG>_*` set) and the modulefile
+> step of its basic install page, plus `.claude/references/lmod.md` (site functions)
 > and `references/notes-and-modulefile-template.md` (every template field and
 > what fills it). Note `<PKG>` is uppercased with hyphens → underscores:
 > `aocl-blas` → `SCC_AOCL_BLAS_*`.
@@ -609,7 +612,7 @@ the `help`/`whatis` blocks, the prereq guard (from your `newpkg` prereqs), and
 
 ## Step 8 — Test
 
-> The wiki's `Writing-Software-Tests` is the procedure (`.claude/references/wiki.md`) —
+> The wiki's test-writing guide is the procedure (`.claude/references/wiki-index.md`) —
 > `test.qsub` must print the literal word `Passed` **and nothing else**; PkgAutoTest
 > fails a test that emits any other line. `references/testing-and-promotion.md` holds
 > the harness internals.
@@ -626,7 +629,7 @@ moments ago may otherwise be invisible.
 Run the package's smoke test / suite. Also fill in `test/test.qsub` (it ships as a
 `xyz/0.0.0` stub): it must take a log path as `$1`, send all software output there
 with `&>>`, print **only** `Passed`/`Error` on stdout, and write nothing into the
-test directory — see the wiki's `Writing-Software-Tests`.
+test directory — see the wiki's test-writing guide.
 
 **Do not invent assertions — start from the shipped examples.** Every package's
 `test/doc` is a symlink to newpkg's own doc directory, which carries per-type
@@ -641,7 +644,7 @@ ls $SCC_NEWPKG_DIR/doc/        # or, equivalently, ls $ROOT/test/doc/
 binary is on `PATH` and its shared libraries resolve. Pick by what the package
 produces: `do_files_exist.sh`, `min_file_size.sh`, `compare_files.sh`,
 `compare_dirs.sh`, `string_in_file.sh`, `file_type.sh`, `open_virtual_gui.sh`
-(headless GUI). What each one asserts: the wiki's `Writing-Software-Tests` and the `readme.*` files in `test/doc`.
+(headless GUI). What each one asserts: the wiki's test-writing guide and the `readme.*` files in `test/doc`.
 
 Also write `test/readme_test.txt` — how the test was constructed, who supplied any
 sample data, and any pre-test setup (e.g. fetching a dataset). That is what lets the
@@ -652,7 +655,7 @@ Record expected vs actual in the `Post install instructions > Tests` section of
 
 ## Step 9 — Finalize & promote
 
-> Promotion mechanics: steps 10 to 12 of the wiki's Basics page. How to write the
+> Promotion mechanics: the wiki's basic install page (check, test-load, publish). How to write the
 > notes (transcript, not clean recipe): `references/rcs-conventions.md`.
 
 - **Run `module_check` before proposing promotion.** It catches the defects that
@@ -666,7 +669,7 @@ Record expected vs actual in the `Post install instructions > Tests` section of
   **Clean output means clean; the exit code is always `0`, so read the output**
   rather than branching on `$?`. It works on unpublished modules — the
   `not published` line is informational. Details:
-  `references/testing-and-promotion.md` and step 10 of the wiki's Basics page.
+  `references/testing-and-promotion.md` and the wiki's basic install page.
 - Complete every `notes.txt` section (Prerequisites, Building, Post-install
   Tests, Package configuration, Modulefile customization). Keep it honest:
   record what was actually run, skipped steps, and any failures.

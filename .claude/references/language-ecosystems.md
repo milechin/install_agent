@@ -7,14 +7,11 @@ convention.
 ## Where the procedures live
 
 Most of the language-specific install procedures are on the wiki ([wiki.md](wiki.md) says how
-to read them):
-
-| Topic | Wiki page |
-|---|---|
-| A conda-environment module and its activation; a venv module for programs, not libraries; wrapper scripts; libraries for several Python versions and the SCC Python version resolver | `Python-Software` |
-| Installing an R package into an R module, including system-library dependencies | `Installing-R-Packages` |
-| Installing Perl, installing CPAN packages into a Perl module | `Perl` |
-| MATLAB-based software and `MATLABPATH` | `Installing-Matlab-based-software` |
+to find them): a conda-environment module and its activation, a venv module for programs
+rather than libraries, wrapper scripts, libraries for several Python versions and the SCC
+Python version resolver; installing an R package into an R module, including
+system-library dependencies; installing Perl and CPAN packages; and MATLAB software and
+`MATLABPATH`.
 
 R and Perl are deliberately excluded from Spack-based installs because of local
 customization.
@@ -69,7 +66,7 @@ Five facts specific to this shape:
   shows a modulefile setting it.
 - **A conda env can leak into other loaded modules** (notably `python3`). Two documented
   shapes: tell the user to activate it explicitly with an `LmodMessage` in the modulefile
-  (`qiime2/2021.8`), or hide it behind a wrapper script (`epic2/0.0.52`; the wrapper is on the wiki's `Python-Software` page).
+  (`qiime2/2021.8`), or hide it behind a wrapper script (`epic2/0.0.52`; the wiki shows the wrapper).
 - **The prefix is baked into the environment, so it cannot be moved.** Console-script
   shebangs name the interpreter by absolute path: `head -1
   /share/pkg.8/fsl/6.0.7.8/install/bin/2to3` is
@@ -152,4 +149,4 @@ grep -lI 'PYTHONNOUSERSITE' /share/pkg.8/*/*/modulefile.lua       # modules that
 | <https://www.bu.edu/tech/support/research/software-and-programming/common-languages/python/> | Python on the SCC: modules, virtual environments, pip |
 | <https://www.bu.edu/tech/support/research/software-and-programming/common-languages/r/> | R and installing R packages |
 | <https://www.bu.edu/tech/support/research/system-usage/using-file-system/storage-quotas/> | Why caches go to `$TMPDIR` |
-| [wiki.md](wiki.md) | The wiki pages for Python, R, Perl and MATLAB installs |
+| [wiki.md](wiki.md) | How to find the wiki's Python, R, Perl and MATLAB procedures |

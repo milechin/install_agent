@@ -7,18 +7,11 @@ sandbox workflow. **General SCC facts.**
 ## Where the procedure lives
 
 The procedure for installing a container as a module is on the wiki
-([wiki.md](wiki.md) says how to read it): `Installing-a-module-inside-of-a-Singularity-container`.
-It links BU's own pages as the ground truth for the commands, and covers:
-
-| Topic | Wiki section |
-|---|---|
-| When a container is the right install, and how to find existing ones | "When to install software as a Singularity container" |
-| Build or pull the image, where each file goes in the package directory, the wrapper script, cleanup | "Installing a container as a module", Steps 1 to 4 |
-| Converting a Dockerfile with `spython`; Docker conversion errors | "Converting Dockerfile to Singularity", "Docker conversion errors" |
-| Definition files and case studies | "Custom def files", "Case Studies" |
-| Ubuntu base-image gotchas (tzdata, Dialog, `/scratch` missing, `libQt5Core`) | "Ubuntu Containers" |
-| VirtualGL and 3D rendering | "Container Build for 3D Rendering" |
-| A container that runs out of space in `/tmp` | "The container runs out of space in /tmp" |
+([wiki.md](wiki.md) says how to find it). It links BU's own pages as the ground truth for
+the commands, and covers: when a container is the right install, building or pulling the
+image, where each file goes in the package directory, the wrapper script, cleanup,
+converting a Dockerfile, definition files and case studies, Ubuntu base-image gotchas,
+VirtualGL and 3D rendering, and a container that runs out of `/tmp`.
 
 The container build nodes are `scc-i01` and `scc-i02`; `--fakeroot` is available only
 there. `singularity pull` and `singularity exec` have no such restriction, so an install
@@ -185,7 +178,7 @@ the check can fail before trusting it.
 
 Task-specific notes for the install workflow — the facts above stand on their own.
 
-- **Build on `scc-i01`/`scc-i02`**, and follow the wiki page for where each artifact goes
+- **Build on `scc-i01`/`scc-i02`**, and follow the wiki for where each artifact goes
   and for cleanup ([wiki.md](wiki.md)).
 - **A wrapper around `scc-singularity`** must not rely on its exit status or argument
   handling (see "Wrapper scripts").
@@ -226,7 +219,7 @@ grep -lIi -e 'singularity build' -e 'singularity pull' -e 'singularity exec' \
 
 | Source | Covers |
 |---|---|
-| [wiki.md](wiki.md) | The wiki's Singularity page |
+| [wiki.md](wiki.md) | How to find the wiki's Singularity procedure |
 | <https://www.bu.edu/tech/support/research/software-and-programming/containers/> | Why Singularity was chosen for the SCC |
 | <https://www.bu.edu/tech/support/research/software-and-programming/containers/singularity/> | `scc-singularity` usage, binds, `--nolocal`, `myshell` |
 | <https://www.bu.edu/tech/support/research/software-and-programming/containers/building/> | **The `scc-i01`/`scc-i02` build nodes and `--fakeroot`** |

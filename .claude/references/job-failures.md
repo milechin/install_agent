@@ -189,7 +189,7 @@ Task-specific notes for the install workflow — the facts above stand on their 
 - **`make -j` above `$NSLOTS`** trips the CPU-limit reaper and loses the whole build; the
   usual source is a build system that reads the machine's core count.
 - **`Eqw` on a `test.qsub`** is most often a script-level problem (CRLF endings, a bad `cd`),
-  not a module problem — see the wiki's `Writing-Software-Tests` ([wiki.md](wiki.md)).
+  not a module problem — see the wiki's test-writing guide ([wiki.md](wiki.md)).
 - **Record accepted failures in `notes.txt`** with the reasoning, rather than silently
   dropping them. See [rcs-conventions.md](../skills/scc-install-from-source/references/rcs-conventions.md).
 

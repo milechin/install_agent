@@ -7,14 +7,14 @@ module-version default. **Facts only** — the approval rules around these write
 
 ## Where the procedure lives
 
-The procedure is on the wiki ([wiki.md](../../../references/wiki.md) says how to read it):
-
-| Topic | Wiki page and section |
-|---|---|
-| What `newpkg` puts in `test/`, the rules `test.qsub` must satisfy, the helper scripts and readmes in `test/doc`, running a test by hand, what PkgAutoTest checks, `test_module.sh` | `Writing-Software-Tests` |
-| `module_check`, the staging tree in `/share/module.8/test`, test-loading with `--ignore-cache`, publishing with the category symlink, creating the package directory in a category | `Basics: How to Install a Software Module (Basics)`, steps 10 to 12 |
-| Why `test` and `rcstools` are not on the default `MODULEPATH`, and how `module use` orders paths | `Lmod-and-the-SCC-Module-Tree`, "Categories and MODULEPATH" |
-| A test job that never runs or is killed | [job-failures.md](../../../references/job-failures.md) |
+The procedure is on the wiki ([wiki.md](../../../references/wiki.md) says how to find it):
+what `newpkg` puts in `test/`, the rules `test.qsub` must satisfy, the helper scripts and
+readmes in `test/doc`, running a test by hand, what PkgAutoTest checks and `test_module.sh`;
+and, in the basic install steps, `module_check`, the staging tree in
+`/share/module.8/test`, test-loading with `--ignore-cache`, publishing with the category
+symlink, and creating the package directory in a category. Why `test` and `rcstools` are
+not on the default `MODULEPATH` is in the wiki's page on the module tree. A test job that
+never runs or is killed: [job-failures.md](../../../references/job-failures.md).
 
 Read the wiki pages before proposing the test and promote steps.
 

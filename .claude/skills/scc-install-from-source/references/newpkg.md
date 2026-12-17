@@ -116,7 +116,7 @@ what the build produced, and what users actually get:
 | `src/` | the **unpacked source tree** | build output, if it can be avoided |
 | `build/` | **build artifacts and build logs** — the out-of-tree build directory | anything users need at runtime |
 | `install/` | the **finished application only** — what `$SCC_<PKG>_DIR` exposes | object files, build logs, or intermediate output |
-| `test/` | `test.qsub`, the `doc` symlink, and test inputs | output written at test time (see the wiki's `Writing-Software-Tests`) |
+| `test/` | `test.qsub`, the `doc` symlink, and test inputs | output written at test time (see the wiki's test-writing guide) |
 
 `template_notes.txt` names the first four as variables — `MODULE_DIR`, `INSTALL_DIR`,
 `SRC_DIR`, `BUILD_DIR` — so the separation is built into the recipe you are expected to
@@ -150,12 +150,12 @@ The four shipped templates:
 | Template | Becomes |
 |---|---|
 | `template_notes.txt` | `notes.txt` — see [notes-and-modulefile-template.md](notes-and-modulefile-template.md) |
-| `template_modulefile.lua` | `modulefile.lua` — see the wiki's `Lmod-and-the-SCC-Module-Tree` |
+| `template_modulefile.lua` | `modulefile.lua` — see the wiki's module-tree page |
 | `template_prereqblock.txt` | Interpolated *into* the modulefile as the prereq guard |
-| `template_test.qsub` | `test/test.qsub` — see the wiki's `Writing-Software-Tests` |
+| `template_test.qsub` | `test/test.qsub` — see the wiki's test-writing guide |
 
-The `test/doc` symlink exposes newpkg's helper test scripts and readmes; the wiki page
-`Writing-Software-Tests` ([wiki.md](../../../references/wiki.md)) says how to use them.
+The `test/doc` symlink exposes newpkg's helper test scripts and readmes; the wiki's
+test-writing guide ([wiki.md](../../../references/wiki.md)) says how to use them.
 
 Note it creates **only** `modulefile.lua` — the in-script comment showing a
 `modulefile.tcl` is stale.

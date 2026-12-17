@@ -40,10 +40,10 @@ the single most common shape, and containers and conda are real but uncommon.
 
 ## Autotools and CMake
 
-The build procedures are on the wiki ([wiki.md](../../../references/wiki.md) says how to read
-it): `Building-Software-With-Gnu-"configure"` and `Building-Software-With-CMake`. Each
-covers the standard sequence, the compiler flags and RPATH used on the SCC, running the
-software's tests, the `lib64` modulefile change, and a "Troubleshooting builds" section.
+The build procedures are on the wiki ([wiki.md](../../../references/wiki.md) says how to find
+them), one page per build system. Each covers the standard sequence, the compiler flags and
+RPATH used on the SCC, running the software's tests, the `lib64` modulefile change, and a
+troubleshooting section.
 
 Two facts those pages do not state:
 
@@ -155,4 +155,4 @@ module avail cmake
 | <https://www.bu.edu/tech/support/research/software-and-programming/> | BU's software & programming documentation root |
 | <https://www.bu.edu/tech/support/research/software-and-programming/programming/compilers/> | Compiler families and optimization levels |
 | <https://cmake.org/cmake/help/latest/guide/tutorial/index.html> | CMake tutorial, as cited by RCS |
-| [wiki.md](../../../references/wiki.md) | The wiki's CMake and GNU configure pages |
+| [wiki.md](../../../references/wiki.md) | How to find the wiki's CMake and GNU configure pages |

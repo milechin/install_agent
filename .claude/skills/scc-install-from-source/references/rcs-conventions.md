@@ -8,7 +8,7 @@
 > Where a convention is unevenly followed in the corpus, the measured share is given, so
 > you can weigh it honestly rather than treat every line here as universal.
 
-Where the wiki states a practice, this file points to it instead of repeating it ([wiki.md](../../../references/wiki.md) says how to read the wiki).
+Where the wiki states a practice, this file says so instead of repeating it ([wiki.md](../../../references/wiki.md) says how to find the page).
 
 The binding workflow rules — approve every step, write scope, no privileged installs,
 deletes need approval — are **not** here. They live in `SKILL.md` and are mandatory.
@@ -49,8 +49,7 @@ fault on an older node.
 
 - **Portable baseline flags** (`-march=sandybridge -mtune=intel`, never `-march=native`), the
   usual `CFLAGS`/`CXXFLAGS`/`CPPFLAGS`/`LDFLAGS`, and the gcc RPATH trick are on the wiki's
-  `Building-Software-With-CMake` and `Building-Software-With-Gnu-"configure"` pages, under
-  "Compiler flags". For NVIDIA compilers the equivalent is `-tp=sandybridge`. BU's public
+  CMake and GNU configure pages, under "Compiler flags". For NVIDIA compilers the equivalent is `-tp=sandybridge`. BU's public
   [compilers](https://www.bu.edu/tech/support/research/software-and-programming/programming/compilers/)
   and
   [tuning](https://www.bu.edu/tech/support/research/software-and-programming/programming/tuning-and-best-practices/)
@@ -72,16 +71,16 @@ fault on an older node.
 
 ## RCS-internal tools (`rcstools` category)
 
-`newpkg` does not accept `rcstools` as a category. The workaround is on the wiki, in step 12
-of `Basics: How to Install a Software Module (Basics)`: scaffold with `utilities`, correct
+`newpkg` does not accept `rcstools` as a category. The workaround is on the wiki, in the
+publishing step of the basic install page: scaffold with `utilities`, correct
 the `whatis("Categories: ...")` line, and publish the symlink under
 `/share/module.8/rcstools/<name>/`. `rcstools` is not on the default `MODULEPATH`.
 
 ## Modulefile
 
 The `SCC_<PKG>_*` set, the `lib64` change, the license/examples/data variables and the run-time
-environment variables are in step 8 of the wiki's Basics page; the variable table is on
-`Lmod-and-the-SCC-Module-Tree`.
+environment variables are in the modulefile step of the wiki's basic install page; the
+variable table is on its module-tree page.
 
 - **Prepend dependency library directories**, not just the package's own — if the binary
   links an SCC-installed library, its `lib` dir belongs on `LD_LIBRARY_PATH`.
@@ -91,7 +90,7 @@ environment variables are in step 8 of the wiki's Basics page; the variable tabl
   bare name. Example: `/share/pkg.8/tesmall/2.0.8/modulefile.lua`.
 - **Prefer `is_ondemand()` over hardcoded hostname checks.** The generated prereq guard
   still compares against `scc-ondemand1`/`scc-ondemand2` literally; the site function also
-  covers `scc-test-pub`. See [lmod.md](../../../references/lmod.md) and the wiki's `Lua-Module-Tricks`.
+  covers `scc-test-pub`. See [lmod.md](../../../references/lmod.md) and the wiki's Lua tips page.
 
 ## Man pages
 
@@ -105,7 +104,7 @@ cd $INSTALL_DIR && ln -s share/man man
 ## Python and conda
 
 Venv over conda for programs, wrapper scripts named like the program, and the `LmodMessage`
-fallback are documented on the wiki's `Python-Software` page. Shape and worked examples:
+fallback are documented on the wiki's Python page. Shape and worked examples:
 [install-styles.md](install-styles.md).
 
 ## Licenses
@@ -121,7 +120,7 @@ For a container, the license usually has to be extracted from inside the image �
 ## Permissions
 
 Installed files should be world-readable and owner-writable, executables
-world-executable. The commands are in step 6 of the wiki's Basics page.
+world-executable. The commands are in the permissions step of the wiki's basic install page.
 
 Honest note on prevalence: **almost no notes record a recursive permission command**, and
 the `chmod` calls that do appear are mostly `chmod +x` on individual wrapper scripts.
@@ -173,7 +172,7 @@ Structure and the four `MODULE_DIR`/`INSTALL_DIR`/`SRC_DIR`/`BUILD_DIR` variable
 ## Testing
 
 The `test.qsub` rules, helper scripts and what PkgAutoTest checks are on the wiki's
-`Writing-Software-Tests`; testing through the staging tree is step 11 of the Basics page.
+the wiki's test-writing guide; testing through the staging tree is in the basic install page.
 Two practices from this file's own corpus reading:
 
 - **Partial test-suite failures may be accepted** when they are understood — timeouts,
@@ -184,7 +183,7 @@ Two practices from this file's own corpus reading:
 ## Containers
 
 Where to build, where each file goes, cleanup and the wrapper script are on the wiki's
-`Installing-a-module-inside-of-a-Singularity-container`. One practice that page does not
+the wiki's Singularity page. One practice that page does not
 state:
 
 - **Prefer `scc-singularity` over raw `singularity`** for `exec`/`run`/`shell`: it

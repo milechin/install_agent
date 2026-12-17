@@ -33,8 +33,7 @@ trees correspond to it. `newpkg` reads this tag to pick its target root (from it
 testing AlmaLinux 9 on nodes that run it; they are not used for AlmaLinux 8 software.
 
 What each tree holds, why published modules often resolve into `/share/pkg.7`, and how to
-tell which generation a module belongs to are on the wiki page
-`Lmod-and-the-SCC-Module-Tree`, section "Where software and modulefiles live"
+tell which generation a module belongs to are on the wiki, in its page on the module tree
 ([wiki.md](wiki.md)).
 
 ```bash
@@ -96,9 +95,8 @@ Two facts that matter during installs:
 ## Package directory permissions
 
 The package directory layout (`DIST`, `src`, `build`, `install`, `test`, `notes.txt`,
-`modulefile.lua`) is documented on the wiki, in step 4 of
-`Basics: How to Install a Software Module (Basics)` ([wiki.md](wiki.md)). What it does not
-say is how `newpkg` sets the modes:
+`modulefile.lua`) is documented on the wiki, in the basic
+install steps ([wiki.md](wiki.md)). What it does not say is how `newpkg` sets the modes:
 
 The package *name* directory (one level up) is created mode `775`, and if the creating
 user is in the `apps` group it is `chgrp apps` + setgid, so other `apps` members can add

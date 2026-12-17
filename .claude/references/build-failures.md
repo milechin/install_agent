@@ -9,11 +9,8 @@ printed the error, you are in the right place; if the job vanished without one, 
 
 ## Where the procedure lives
 
-The troubleshooting procedure is on the wiki ([wiki.md](wiki.md) says how to read it), in the
-**"Troubleshooting builds"** section at the bottom of each build page:
-
-- `Building-Software-With-CMake`
-- `Building-Software-With-Gnu-"configure"`
+The troubleshooting procedure is on the wiki ([wiki.md](wiki.md) says how to find it), in a
+"Troubleshooting builds" section on each build-system page (CMake, GNU configure).
 
 Between them they cover: reading the first error and what common messages mean; checking
 what the build actually linked (a missing optional dependency prints no error); matching
@@ -74,8 +71,8 @@ lib/vtls/openssl.c:94:6: error: #error "OpenSSL 3.0.0 or later is required"
 
 Task-specific notes for the install workflow — the facts above stand on their own.
 
-- **Verify the linkage after the build**, not just that it built; the wiki's "Troubleshooting
-  builds" sections show how ([wiki.md](wiki.md)).
+- **Verify the linkage after the build**, not just that it built; the wiki's build
+  troubleshooting shows how ([wiki.md](wiki.md)).
 - **Derive dependency versions from upstream**, then check the platform can satisfy them.
 - **Keep the full build log** and read the *first* error.
 
@@ -100,6 +97,6 @@ readlink -f /share/module.8/*/gmplib/*.lua
 ## Further reading
 
 - [job-failures.md](job-failures.md) — the job died rather than the compile
-- [wiki.md](wiki.md) — the wiki pages that hold the troubleshooting procedure
+- [wiki.md](wiki.md) — how to find the wiki's troubleshooting procedure
 - [lmod.md](lmod.md) — module naming, `SCC_<PKG>_*`, modulefile anatomy
 - [mpi-and-openmp.md](mpi-and-openmp.md) — compiler/MPI pairing and load order

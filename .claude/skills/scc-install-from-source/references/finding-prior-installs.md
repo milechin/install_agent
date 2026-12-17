@@ -160,8 +160,8 @@ Before trusting a prior `notes.txt`, check whether that version was ever **publi
 as a module. A published install was finished, tested and promoted — someone signed off
 on it. An unpublished tree has no such warrant: it may be mid-install, abandoned after
 the approach failed, retired, or an internal variant. A substantial minority of versioned `pkg.8`
-directories are unpublished — see the wiki's `Lmod-and-the-SCC-Module-Tree`, "Installed does
-not mean available" ([wiki.md](../../../references/wiki.md)).
+directories are unpublished — see the wiki's page on the module tree
+([wiki.md](../../../references/wiki.md)).
 
 This matters more for prior art than for dependencies. A missing dependency module
 fails loudly at build time; a recipe copied out of an abandoned install fails silently,
@@ -212,7 +212,7 @@ readlink -f /share/module.8/<category>/<pkg>/<version>.lua    # pkg.8 / pkg.7 / 
 A `pkg.7` note is still worth reading — often it is the only prior art for that package
 — but it was written against different compilers, system libraries and available
 modules. Take its structure and its warnings; re-derive its versions. The generation map: the wiki's
-`Lmod-and-the-SCC-Module-Tree` and [scc-environment.md](../../../references/scc-environment.md).
+page on the module tree and [scc-environment.md](../../../references/scc-environment.md).
 
 Two caveats, so this is not applied too mechanically:
 
@@ -249,8 +249,8 @@ time grep -lIi 'cmake' /share/pkg.8/*/*/notes.txt | wc -l   # ~1s, 109
 ## Reading the private RCS wikis
 
 **The install wiki (`bu-rcs/software_installation`)** is read from a local clone, not over
-the network. [wiki.md](../../../references/wiki.md) explains how to check the clone and which
-page answers which question; `scripts/wiki-sync.sh` keeps it current.
+the network. [wiki.md](../../../references/wiki.md) explains how to check the clone and find the right
+page; `scripts/wiki-sync.sh` keeps it current.
 
 **The other RCS repos are private too**, and anonymous fetches return 404. They are
 readable with the `gh` module and BU credentials:

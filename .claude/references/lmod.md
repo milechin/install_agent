@@ -7,19 +7,13 @@ facts**; what RCS expects you to do with them is in
 
 ## Where the module tree is documented
 
-The layout of the module system is on the wiki ([wiki.md](wiki.md) says how to read it), in
-`Lmod-and-the-SCC-Module-Tree`:
+The layout of the module system is on the wiki ([wiki.md](wiki.md) says how to find the
+page): the package roots (`/share/pkg.8`, `/share/pkg.7`, `/share/pkg`) and the published
+symlinks in `/share/module.8`, the categories and which are on the default `MODULEPATH`,
+installed vs published, the `SCC_<PKG>_*` variables, what a generated `modulefile.lua`
+contains, and the everyday `module` commands. The wiki also documents how to *call* the four
+site functions below.
 
-| Topic | Section |
-|---|---|
-| `/share/pkg.8`, `/share/pkg.7`, `/share/pkg`, the published symlinks in `/share/module.8`, and the AlmaLinux 9 test trees | "Where software and modulefiles live" |
-| The 14 categories, which are on the default `MODULEPATH`, which `newpkg` offers | "Categories and MODULEPATH" |
-| Installed does not mean published; `module avail` vs the file system; `--ignore-cache` | "Installed does not mean available" |
-| The `SCC_<PKG>_*` variables and the `<PKG>` naming rule | "The `SCC_<PKG>_*` variables" |
-| What a generated `modulefile.lua` contains | "What a modulefile contains" |
-| `module avail`, `spider`, `keyword`, `show`, `use`, `--ignore-cache` | "Everyday commands" |
-
-The wiki page `Lua-Module-Tricks` documents how to *call* the four site functions below.
 Lmod is 8.x and Lua-based (`module --version`). `module` is a **shell function**, not a
 binary, so scripts that use it start with `#!/bin/bash -l`.
 
@@ -38,7 +32,7 @@ They are callable from any `modulefile.lua`. Read from the source — four exist
 | `detect_comp_cap()` | float, `-1.0` if no GPU | GPU compute capability via `nvidia-smi --query-gpu=compute_cap`; returns `3.5` on K40m nodes whose `nvidia-smi` lacks the query. Usage: [gpu-and-cuda.md](gpu-and-cuda.md) |
 | `is_ondemand()` | boolean | True when the hostname matches `scc-ondemand*` or `scc-test-pub` |
 
-Usage examples: the wiki page `Lua-Module-Tricks`.
+Usage examples are on the wiki.
 
 Two notes:
 
@@ -133,10 +127,10 @@ changes the build**. The full list and the load-order cases are in
 
 Task-specific notes for the install workflow — the facts above stand on their own.
 
-- **Call the site functions from the modulefile**, following the wiki's `Lua-Module-Tricks`;
-  Java modules need `get_java_opt()` for the reasons above.
-- **The module tree, categories and `SCC_<PKG>_*` variables** are documented on the wiki's
-  `Lmod-and-the-SCC-Module-Tree` ([wiki.md](wiki.md)).
+- **Call the site functions from the modulefile**, following the wiki; Java modules need
+  `get_java_opt()` for the reasons above.
+- **The module tree, categories and `SCC_<PKG>_*` variables** are documented on the wiki
+  ([wiki.md](wiki.md)).
 
 ## Ask the tool
 
@@ -165,5 +159,5 @@ qconf -sc | grep avx                        # avx, avx2, avx512 are requestable
 | <https://www.bu.edu/tech/support/research/software-and-programming/software-and-applications/modules/> | BU's user-facing module documentation |
 | <https://lmod.readthedocs.io/> | Upstream Lmod manual; the [Lua modulefile functions](https://lmod.readthedocs.io/en/latest/050_lua_modulefiles.html) page is the most relevant |
 | `$LMOD_PKG/libexec/SitePackage.lua` | **The authoritative list of site-custom functions** — read it rather than trusting any doc |
-| [wiki.md](wiki.md) | The wiki pages on the module tree and on the site functions |
+| [wiki.md](wiki.md) | How to find the wiki pages on the module tree and the site functions |
 | [sge-job-settings.md](sge-job-settings.md) | The scheduler |
