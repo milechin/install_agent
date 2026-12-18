@@ -17,6 +17,10 @@ site functions below.
 Lmod is 8.x and Lua-based (`module --version`). `module` is a **shell function**, not a
 binary, so scripts that use it start with `#!/bin/bash -l`.
 
+Because it is a function, `module load X | tail` (or `| tee`) runs the load in a pipeline
+subshell: the output prints, but the modules are not loaded in your shell afterwards. Call
+`module load` bare, and send its output to a file with a redirect (`2>&1`) instead of a pipe.
+
 ## Site-custom Lmod functions
 
 The SCC registers extra functions into Lmod's modulefile sandbox via
