@@ -46,7 +46,7 @@ echo "using mpi : $SCC_OPENMPI_BIN/mpic++ ;"       # boost user-config.jam
 
 So the pattern to recognize is the option, not the compiler: when a build system asks *where*
 MPI is rather than *what* to run, `$SCC_OPENMPI_DIR`/`_BIN`/`_INCLUDE` is the answer. See the
-`SCC_<PKG>_*` convention in [lmod.md](lmod.md).
+`SCC_<PKG>_*` convention on the wiki ([wiki.md](wiki.md)).
 
 Find the packages that load an `openmpi` module with the dependency recipes in [finding-prior-installs.md](../skills/scc-install-from-source/references/finding-prior-installs.md).
 

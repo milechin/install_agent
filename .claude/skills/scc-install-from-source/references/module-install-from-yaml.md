@@ -39,7 +39,7 @@ Paths below use `<PKG_ROOT>` for `/share/pkg.8` (production) or `$SANDBOX/pkg.8`
 | `module8_category` | `/share/module.8/<category>/` directory for the publish symlink. Differs from `category` for `rcstools` / `test` |
 
 `<UPPER_NAME>` is `module_name` upper-cased with hyphens turned to underscores
-(`aocl-blas` → `AOCL_BLAS`); `.claude/references/lmod.md` has the naming convention.
+(`aocl-blas` → `AOCL_BLAS`); the wiki's page on the module tree has the naming convention (`.claude/references/wiki.md`).
 
 ---
 
@@ -103,7 +103,7 @@ actually run and approved, in order, from `cd <PKG_ROOT>/<name>/<version>/DIST` 
   `module load` line to the new `<name>/<version>`; otherwise write `test.qsub` from
   scratch.
 - `verify_cmd` is a good test 1 (binary runs, exit code). Remaining tests and the
-  `Passed` / `Error` stdout rule: `references/testing-and-promotion.md`.
+  `Passed` / `Error` stdout rule: the wiki's test-writing guide.
 ---
 
 ## Further reading
@@ -112,7 +112,7 @@ actually run and approved, in order, from `cd <PKG_ROOT>/<name>/<version>/DIST` 
 |---|---|
 | newpkg prompts, categories, keyword rewriting, scripted feed | `references/newpkg.md` |
 | notes.txt / modulefile.lua template fields and placeholders | `references/notes-and-modulefile-template.md` |
-| Lmod variable naming, `SCC_<PKG>_*`, prereq guard | `.claude/references/lmod.md` |
-| PkgAutoTest harness, test.qsub rules, helpers, promotion | `references/testing-and-promotion.md` |
+| Lmod variable naming, `SCC_<PKG>_*`, prereq guard | the wiki's module-tree page (via `.claude/references/wiki.md`) |
+| test.qsub rules, helpers, promotion | the wiki's test-writing guide and basic install steps; harness internals in `references/testing-and-promotion.md` |
 | Install shapes (cmake, autotools, prebuilt, container, language runtime) | `references/install-styles.md`, `.claude/references/language-ecosystems.md` |
 | `test/` cleanup and investigating automated test failures (removals are deletes: own approved step) | `references/rcs-conventions.md` |

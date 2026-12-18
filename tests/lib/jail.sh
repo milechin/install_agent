@@ -12,6 +12,7 @@
 #   $REPO/sandbox     writable    -> the only writable project path
 #   <target ver dir>  empty       -> notes.txt AND modulefile.lua both hidden
 #   $HOME             writable    -> REQUIRED; Claude Code writes its transcript there
+#   /tmp, /var/tmp    read-only   -> scratch goes in $TMPDIR (a per-job dir on /scratch)
 #
 # Why this is not paranoia. Existing package dirs ARE effectively protected already --
 # /share/pkg.8/samtools/1.23 is drwxr-sr-x owned by another staff member, so an agent
@@ -32,7 +33,12 @@ build_jail_args() {
       --ro-bind "/share" "/share"
       --ro-bind "$repo" "$repo"
       --bind    "$repo/sandbox" "$repo/sandbox"
+      --ro-bind "/tmp" "/tmp"
   )
+  # /tmp is shared by every user on the node and outlives the job; scratch belongs in
+  # $TMPDIR. Only mounted if it exists, since mounting over a missing path is a hard
+  # bwrap error.
+  [ -d /var/tmp ] && JAIL_ARGS+=( --ro-bind /var/tmp /var/tmp )
   # Blind the target version only if it actually exists in production. A case
   # targeting a version that was never installed needs no mask -- and mounting
   # over a nonexistent path is a hard bwrap error, not a no-op.

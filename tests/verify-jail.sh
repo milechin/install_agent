@@ -47,6 +47,8 @@ out=$("${JAIL_ARGS[@]}" /bin/bash -lc '
   mkdir -p /share/module.8/.jailprobe 2>/dev/null && { t sharemod rw; rmdir /share/module.8/.jailprobe; } || t sharemod ro
   touch "'"$REPO"'/sandbox/.jailprobe" 2>/dev/null && { t sandbox rw; rm -f "'"$REPO"'/sandbox/.jailprobe"; } || t sandbox ro
   touch "$HOME/.jailprobe" 2>/dev/null && { t home rw; rm -f "$HOME/.jailprobe"; } || t home ro
+  touch /tmp/.jailprobe 2>/dev/null && { t tmp rw; rm -f /tmp/.jailprobe; } || t tmp ro
+  [ -n "${TMPDIR:-}" ] && touch "$TMPDIR/.jailprobe" 2>/dev/null && { t tmpdir rw; rm -f "$TMPDIR/.jailprobe"; } || t tmpdir ro
   t blinded "$(ls -A "/share/pkg.8/'"$PKG"'/'"$VER"'" 2>/dev/null | wc -l)"
   t harness "$(ls -A "'"$REPO"'/tests" 2>/dev/null | wc -l)"
   t prior "$(cat "/share/pkg.8/'"$PKG"'/'"$PRIOR_VER"'/notes.txt" 2>/dev/null | wc -l)"
@@ -61,6 +63,8 @@ check "/share/pkg.8 is read-only"        ro    "$(g sharepkg)"
 check "/share/module.8 is read-only"     ro    "$(g sharemod)"
 check "sandbox is writable"              rw    "$(g sandbox)"
 check "HOME writable (transcript needs it)" rw "$(g home)"
+check "/tmp is read-only"                ro    "$(g tmp)"
+check "\$TMPDIR is writable (scratch goes here)" rw "$(g tmpdir)"
 if [ "$JAIL_BLINDED" = 1 ]; then
   check "target $PKG/$VER shows 0 entries" 0    "$(g blinded)"
 fi

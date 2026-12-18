@@ -38,34 +38,20 @@ match several rows: a cmake build that also pip-installs a helper counts in both
 The ordering is the durable part: a plain compile is a minority, unpack-into-`install/` is
 the single most common shape, and containers and conda are real but uncommon.
 
-## Autotools
+## Autotools and CMake
 
-```bash
-cd $SRC_DIR
-./configure --prefix=$INSTALL_DIR [options]
-make -j$NSLOTS
-make install
-```
+The build procedures are on the wiki ([wiki.md](../../../references/wiki.md) says how to find
+them), one page per build system. Each covers the standard sequence, the compiler flags and
+RPATH used on the SCC, running the software's tests, the `lib64` modulefile change, and a
+troubleshooting section.
 
-Some projects use a non-standard configure script name or invocation (`./Configure` for
-OpenSSL, `./setup` for DIRAC wrapping cmake). `./autogen.sh` is needed first when
-upstream ships no `configure`.
+Two facts those pages do not state:
 
-## CMake
-
-Out-of-tree, with `build/` as the build dir:
-
-```bash
-cmake -B$BUILD_DIR -S$SRC_DIR \
-  -DCMAKE_INSTALL_PREFIX=$INSTALL_DIR \
-  -DCMAKE_BUILD_TYPE=Release
-make -C $BUILD_DIR
-make -C $BUILD_DIR install
-```
-
-or `cd $BUILD_DIR && cmake [opts] $SRC_DIR/<proj>`. `cmake` is a module
-(`module load cmake`), not a default binary. `ccmake` exists for inspecting or fixing a
-configured cache when a flag did not take.
+- Some projects use a non-standard configure script name or invocation (`./Configure` for
+  OpenSSL, `./setup` for DIRAC wrapping cmake). `./autogen.sh` is needed first when
+  upstream ships no `configure`.
+- `cmake` is a module (`module load cmake`), not a default binary. `ccmake` exists for
+  inspecting or fixing a configured cache when a flag did not take.
 
 ## Prebuilt binary tarball
 
@@ -91,18 +77,6 @@ so the tree is unpacked into `install/` and built in place.
 
 See [containers-singularity.md](../../../references/containers-singularity.md). The install artifact is a
 `.sif` under `install/bin/` plus a wrapper script per user-facing executable.
-
-## lib vs lib64
-
-Some build systems install libraries to `lib64` rather than `lib`. Both the `SCC_*_LIB`
-variable and the `LD_LIBRARY_PATH` entry must follow, and CMake builds should have the
-template's `CMAKE_PREFIX_PATH` line uncommented (`glfw/3.3.7` is the worked example):
-
-```lua
-setenv("SCC_GLFW_LIB",  pathJoin(base,"lib64"))
-prepend_path("LD_LIBRARY_PATH", pathJoin(base,"lib64"))
-prepend_path("CMAKE_PREFIX_PATH", base)
-```
 
 ## Third-party dependencies built inside a package
 
@@ -181,7 +155,4 @@ module avail cmake
 | <https://www.bu.edu/tech/support/research/software-and-programming/> | BU's software & programming documentation root |
 | <https://www.bu.edu/tech/support/research/software-and-programming/programming/compilers/> | Compiler families and optimization levels |
 | <https://cmake.org/cmake/help/latest/guide/tutorial/index.html> | CMake tutorial, as cited by RCS |
-| `bu-rcs/software_installation` wiki → `Building-Software-With-CMake`, `Building-Software-With-Gnu-"configure"` | Build case studies (`glfw/3.3.7`) |
-
-⚠️ The wiki pages are in a **private** repo — read them with the `gh` recipe in
-[finding-prior-installs.md](finding-prior-installs.md).
+| [wiki.md](../../../references/wiki.md) | How to find the wiki's CMake and GNU configure pages |

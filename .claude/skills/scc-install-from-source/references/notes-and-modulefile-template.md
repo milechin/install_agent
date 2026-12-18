@@ -148,7 +148,7 @@ Structural facts:
   exists**: only 5 of 549 installs have an `install/license`. The installer is expected to
   place the license file and repoint the variable.
 
-Variable naming and a worked example: [lmod.md](../../../references/lmod.md).
+Variable naming and the `SCC_<PKG>_*` table: the wiki's page on the module tree ([wiki.md](../../../references/wiki.md)).
 
 ## template_prereqblock.txt
 

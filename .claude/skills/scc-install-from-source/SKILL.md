@@ -210,38 +210,46 @@ directory; `.claude/references/X.md` means the shared general set.
 
 | File | Read it when |
 |------|--------------|
-| `scc-environment.md` | Orienting: OS, `/share` layout, the `.7`/`.8`/`.9` suffix convention, `$TMPDIR`, quotas. |
-| `lmod.md` | Anything module-related: `MODULEPATH`, categories, `SCC_<PKG>_*`, modulefile anatomy, site Lmod functions, compilers. |
+| `wiki.md` | **Read first.** How to read the RCS installation wiki and find a page through the generated `wiki-index.md`. Many procedures now live there only. |
+| `scc-environment.md` | Orienting: OS, `distro` mapping, `$TMPDIR`, quotas, package-directory permissions, login vs compute nodes. |
+| `lmod.md` | Site Lmod functions (internals), module-load logging, compiler families. The module tree, categories and `SCC_<PKG>_*` are on the wiki. |
 | `sge-job-settings.md` | Reading a job and requesting resources: `NSLOTS`, `PE`, `h_rt`, `qstat`, `qconf`. |
 | `job-failures.md` | **The job died.** Reaper thresholds, exit 137, OOM vs reaper, `Eqw`, `qacct` memory fields, quotas. |
-| `build-failures.md` | **The compile or link failed — or linked the wrong thing.** Undefined symbols, missing headers, version floors *and* ceilings, `lib` vs `lib64`, verifying linkage with `readelf`/`ldd`. |
+| `build-failures.md` | **The compile or link failed — or linked the wrong thing.** The troubleshooting procedure is on the wiki's CMake and configure pages; this holds the worked `gmplib` case. Undefined symbols, missing headers, version floors *and* ceilings, `lib` vs `lib64`, verifying linkage with `readelf`/`ldd`. |
 | `gpu-and-cuda.md` | GPUs are involved — hardware, compute capabilities, `$CUDA_VISIBLE_DEVICES`, exclusive-process mode. |
 | `mpi-and-openmp.md` | MPI or OpenMP — compiler/MPI pairing, PEs, placement, `xthi`. |
-| `containers-singularity.md` | Containers — what `scc-singularity` does, build nodes, def files. |
-| `language-ecosystems.md` | The package is Python, R, Perl or MATLAB — pip prefixes, venv/conda, wrapper scripts. |
+| `containers-singularity.md` | Containers — what `scc-singularity` does, the image cache, the sandbox workflow. The install procedure is on the wiki. |
+| `language-ecosystems.md` | Python — pip prefixes, venv/conda traps. R, Perl, MATLAB and wrapper scripts are on the wiki. |
 
 **The install process** — `.claude/skills/scc-install-from-source/references/`
 
 | File | Read it when |
 |------|--------------|
-| `finding-prior-installs.md` | **Before step 1, always.** How to search the prior installs, and how to read RCS's private wikis with `gh`. |
+| `finding-prior-installs.md` | **Before step 1, always.** How to search the prior installs, and how to read RCS's other private repos with `gh`. |
 | `upstream-recipes.md` | **Step 3, whenever the dependency set is not obvious.** Deriving dependencies from Spack / conda-forge / bioconda recipes, and what those recipes cannot tell you. |
 | `newpkg.md` | Scaffolding: prompts, keyword rewriting, exactly what gets created. |
 | `module-install-from-yaml.md` | **Step 1, when a `module_input.yaml` is provided.** Which yaml field feeds which step of this skill. A mapping only — it does not replace the steps or their approvals. |
-| `install-styles.md` | Deciding *how* to install a compiled package — shapes, autotools/cmake, `third-party` sub-prefixes, parallel builds. |
+| `install-styles.md` | Deciding *how* to install — shapes and how common each is, prebuilt binaries, `third-party` sub-prefixes, parallel builds. Autotools and CMake are on the wiki. |
 | `notes-and-modulefile-template.md` | Filling in `notes.txt` / `modulefile.lua` — every template field and its source. |
-| `testing-and-promotion.md` | `test.qsub`, PkgAutoTest, the staging tree, promotion symlinks. |
+| `testing-and-promotion.md` | PkgAutoTest internals, the report columns, `module_check` behaviour. The `test.qsub` rules and promotion steps are on the wiki. |
 | `rcs-conventions.md` | **Convention, not fact.** Arch flags, licenses, permissions, how to write notes, container packaging. |
 
 The operating rules above always win over anything in `references/`.
 
-RCS's own installation wiki (`bu-rcs/software_installation`) is the authority behind much
-of this, and it is a **private** repo. `finding-prior-installs.md` records how to read it
-with the `gh` module and the user's credentials — do that when a procedural question isn't
-answered here, rather than guessing.
+RCS's own installation wiki (`bu-rcs/software_installation`) is the authority for the
+procedures, and several references now point to it instead of repeating it. It is a
+**private** repo, read from a local clone (`.claude/references/wiki.md`).
 
 ## Hard preconditions (check before proposing step 1)
 
+0. **The wiki clone must exist, and its index must be current.** Run
+   `./scripts/wiki-sync.sh info`. If it reports no clone, **stop** and tell the user: the
+   references send you to the wiki for procedures they no longer carry. If the clone is
+   old, say how old and let the user decide whether to refresh it
+   (`./scripts/wiki-sync.sh update --as-me`, run by them). If
+   `./scripts/wiki-sync.sh index --check` exits 1, run `./scripts/wiki-sync.sh index`
+   (it only reads the clone). Then read
+   `.claude/references/wiki-index.md` and open the wiki pages that match the install.
 1. **Must be on a compute node, not a login node.** Builds never run on login
    nodes. Verify the interactive job:
    ```bash
@@ -364,7 +372,8 @@ delete rule and the `scc-build` hand-off all still apply, and the yaml's values 
 
 The resulting `/share/pkg.8/<pkg>/<version>/` — `DIST/` `src/` `build/`
 `install/` `test/` plus `notes.txt` and `modulefile.lua` — is **your writable
-scope**. What each directory is for: `.claude/references/scc-environment.md`.
+scope**. What each directory is for: `references/newpkg.md` and the wiki's basic install page
+(`.claude/references/wiki-index.md`).
 
 Create `install/scripts/` (inside the package dir) if the package ships a
 user-side setup script.
@@ -442,10 +451,10 @@ a visible hang for an invisible cross-OS dependency. Check with
 anything. Mechanism, reproduction and the worked comparison:
 `.claude/references/build-failures.md`.
 
-**Read `.claude/references/lmod.md` for this step** — the current measured count of
-unpublished installs, why the `pkg.8` tree carries no stability promise, and the
-commands that recount it. The figures live there and are re-verified there; this
-step deliberately does not restate them, so the two cannot drift apart.
+**Read the wiki's page on the module tree for this step** (find it through
+`.claude/references/wiki-index.md`) — which tree a module comes from and why an install
+directory is not evidence that a module is published. The page states no counts, so
+there is nothing here to drift.
 
 ## Step 4 — Download & unpack (writes inside the package dir)
 
@@ -578,7 +587,8 @@ cd $ROOT/install && ln -s share/man man
 
 ## Step 7 — Modulefile
 
-> `.claude/references/lmod.md` (variable naming, the `SCC_<PKG>_*` set, worked blocks)
+> the wiki's module-tree page (variable naming, the `SCC_<PKG>_*` set) and the modulefile
+> step of its basic install page, plus `.claude/references/lmod.md` (site functions)
 > and `references/notes-and-modulefile-template.md` (every template field and
 > what fills it). Note `<PKG>` is uppercased with hyphens → underscores:
 > `aocl-blas` → `SCC_AOCL_BLAS_*`.
@@ -602,9 +612,10 @@ the `help`/`whatis` blocks, the prereq guard (from your `newpkg` prereqs), and
 
 ## Step 8 — Test
 
-> `references/testing-and-promotion.md` — `test.qsub` must print the literal
-> word `Passed` **and nothing else**; PkgAutoTest fails a test that emits any
-> other line.
+> The wiki's test-writing guide is the procedure (`.claude/references/wiki-index.md`) —
+> `test.qsub` must print the literal word `Passed` **and nothing else**; PkgAutoTest
+> fails a test that emits any other line. `references/testing-and-promotion.md` holds
+> the harness internals.
 
 In a clean scratch dir (`$TMPDIR` or `$ROOT/test`):
 ```bash
@@ -618,7 +629,7 @@ moments ago may otherwise be invisible.
 Run the package's smoke test / suite. Also fill in `test/test.qsub` (it ships as a
 `xyz/0.0.0` stub): it must take a log path as `$1`, send all software output there
 with `&>>`, print **only** `Passed`/`Error` on stdout, and write nothing into the
-test directory — see `references/testing-and-promotion.md`.
+test directory — see the wiki's test-writing guide.
 
 **Do not invent assertions — start from the shipped examples.** Every package's
 `test/doc` is a symlink to newpkg's own doc directory, which carries per-type
@@ -633,7 +644,7 @@ ls $SCC_NEWPKG_DIR/doc/        # or, equivalently, ls $ROOT/test/doc/
 binary is on `PATH` and its shared libraries resolve. Pick by what the package
 produces: `do_files_exist.sh`, `min_file_size.sh`, `compare_files.sh`,
 `compare_dirs.sh`, `string_in_file.sh`, `file_type.sh`, `open_virtual_gui.sh`
-(headless GUI). What each one asserts: `references/testing-and-promotion.md`.
+(headless GUI). What each one asserts: the wiki's test-writing guide and the `readme.*` files in `test/doc`.
 
 Also write `test/readme_test.txt` — how the test was constructed, who supplied any
 sample data, and any pre-test setup (e.g. fetching a dataset). That is what lets the
@@ -644,20 +655,21 @@ Record expected vs actual in the `Post install instructions > Tests` section of
 
 ## Step 9 — Finalize & promote
 
-> Promotion mechanics: `references/testing-and-promotion.md`. How to write the
+> Promotion mechanics: the wiki's basic install page (check, test-load, publish). How to write the
 > notes (transcript, not clean recipe): `references/rcs-conventions.md`.
 
 - **Run `module_check` before proposing promotion.** It catches the defects that
   ship silently — a `SCC_<PKG>_*` variable pointing at a path that does not
   exist, world-writable files, files users cannot read or execute:
   ```bash
+  module use /share/module.8/rcstools     # rcstools is not on the default MODULEPATH
   module load module_check
   module_check -c <pkg>/<version>          # or -p <path>/modulefile.lua
   ```
   **Clean output means clean; the exit code is always `0`, so read the output**
   rather than branching on `$?`. It works on unpublished modules — the
   `not published` line is informational. Details:
-  `references/testing-and-promotion.md`.
+  `references/testing-and-promotion.md` and the wiki's basic install page.
 - Complete every `notes.txt` section (Prerequisites, Building, Post-install
   Tests, Package configuration, Modulefile customization). Keep it honest:
   record what was actually run, skipped steps, and any failures.
