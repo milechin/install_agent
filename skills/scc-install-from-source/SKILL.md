@@ -216,7 +216,7 @@ they write `<plugin-root>` or `<skill-dir>` they mean these two paths.
 |------|--------------|
 | `wiki.md` | **Read first.** How to read the RCS installation wiki and find a page through the generated wiki index. Many procedures now live there only. |
 | `scc-environment.md` | Orienting: OS, `distro` mapping, `$TMPDIR`, quotas, package-directory permissions, login vs compute nodes. |
-| `lmod.md` | Site Lmod functions (internals), module-load logging, compiler families. The module tree, categories and `SCC_<PKG>_*` are on the wiki. |
+| `lmod.md` | Site Lmod functions (internals), module-load logging, compiler families, **and what to do when `module` is missing from a shell** (source `lmod.sh`, never `modules.sh`). The module tree, categories and `SCC_<PKG>_*` are on the wiki. |
 | `sge-job-settings.md` | Reading a job and requesting resources: `NSLOTS`, `PE`, `h_rt`, `qstat`, `qconf`. |
 | `job-failures.md` | **The job died.** Reaper thresholds, exit 137, OOM vs reaper, `Eqw`, `qacct` memory fields, quotas. |
 | `build-failures.md` | **The compile or link failed — or linked the wrong thing.** The troubleshooting procedure is on the wiki's CMake and configure pages; this holds the worked `gmplib` case. Undefined symbols, missing headers, version floors *and* ceilings, `lib` vs `lib64`, verifying linkage with `readelf`/`ldd`. |

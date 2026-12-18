@@ -21,6 +21,25 @@ Because it is a function, `module load X | tail` (or `| tee`) runs the load in a
 subshell: the output prints, but the modules are not loaded in your shell afterwards. Call
 `module load` bare, and send its output to a file with a redirect (`2>&1`) instead of a pipe.
 
+## If `module` is not defined in a shell
+
+A shell the tool starts (a non-login `bash -c`, for example) can have no `module` command.
+Load **Lmod** with:
+
+```bash
+source /etc/profile.d/lmod.sh
+module --version          # must say "Modules based on Lua"
+```
+
+**Never `source /etc/profile.d/modules.sh` or anything under `/usr/share/Modules`.** On the
+Alma 8 image that is *Environment Modules* (the old Tcl tool, "Modules Release 4.x"), not
+Lmod: it replaces Lmod's `module` function, drops the SCC `MODULEPATH`, and `module avail`
+then shows only an old tree with no `gcc`, `proj` or `geos`. Measured on the Alma 8 image:
+`lmod.sh` gave Lmod and found `proj/` modules; `modules.sh` gave Modules 4.5.2 and found none,
+and sourcing it after `lmod.sh` still lost Lmod. If you already sourced it, start a fresh shell
+and source `lmod.sh` instead. In a login shell, or one started by the sandbox, `module` is
+usually already Lmod: check `type module` and `module --version` before sourcing anything.
+
 ## Site-custom Lmod functions
 
 The SCC registers extra functions into Lmod's modulefile sandbox via
