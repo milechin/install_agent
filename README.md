@@ -47,6 +47,86 @@ For a real install, drop the practice wording and it uses `/share/pkg.8` — rea
 [Sandbox (practice) mode](#sandbox-practice-mode--start-here) and the operating rules
 in the skill first.
 
+**First time only:** the skill needs a local clone of the private RCS wiki, or it stops at
+step 0. Set it up first: [Set up the wiki clone](#set-up-the-wiki-clone-once).
+
+---
+
+## Set up the wiki clone (once)
+
+The skill does not carry the install procedures itself. It reads the RCS installation
+**wiki** (`bu-rcs/software_installation`, a private repo) from a **local clone**, and it
+stops at step 0 if the clone is missing. The agent never fetches or updates the wiki; a
+person does that, in a normal terminal, outside any sandbox.
+
+You need read access to the `bu-rcs/software_installation` repository on GitHub. Then
+pick one way to authenticate:
+
+**A. Your own git login (simplest).** From an interactive terminal:
+
+```bash
+cd /path/to/install_agent
+scripts/wiki-sync.sh update --as-me
+```
+
+`--as-me` uses the GitHub login your git already has stored. It refuses to run without a
+terminal.
+
+**B. A token file** (for a shared or unattended setup). Create a GitHub *fine-grained
+personal access token* for the `bu-rcs/software_installation` repository with
+**Contents: Read-only** and nothing else, save it in a file only you can read, and run
+`update` without `--as-me`:
+
+```bash
+mkdir -p ~/.config/install_agent
+read -rs T && printf '%s' "$T" > ~/.config/install_agent/wiki-token   # paste, press Enter
+chmod 600 ~/.config/install_agent/wiki-token
+scripts/wiki-sync.sh update
+```
+
+The token is read from that file, never from the command line, and is never stored in the
+clone's git config. (If a fine-grained token cannot read wikis in your organization, a
+classic token with `repo` scope is the fallback.)
+
+**Where the clone goes.** The default is
+`/projectnb/dvm-rcs/projects/git/software_installation.wiki`. To put it somewhere else, set
+`WIKI_DIR` to an **absolute path that does not exist yet**, both for the first `update` and
+in the shell you launch Claude from (the skill's scripts read `$WIKI_DIR`):
+
+```bash
+export WIKI_DIR=$HOME/software_installation.wiki
+scripts/wiki-sync.sh update --as-me
+```
+
+`update` also writes the **page index** the agent uses to find the right wiki page, as
+`$WIKI_DIR/.wiki-index.md`. It sits inside the clone, so nothing is ever written into the
+plugin directory (a shared, read-only install of this plugin works).
+
+**Check and refresh it.**
+
+```bash
+scripts/wiki-sync.sh info          # commit, how long ago it was fetched, whether the index is current (no network)
+scripts/wiki-sync.sh status        # compares with GitHub; needs the token file or --as-me
+scripts/wiki-sync.sh update --as-me   # fast-forward to the latest, rebuild the index
+scripts/wiki-sync.sh index         # rebuild only the index from the clone as it is
+```
+
+The wiki changes over time, so run `update` now and then (the skill reports how old the
+clone is and lets you decide). Run it **before** a sandboxed session: inside the sandbox
+the clone is read-only and there is no token, so the agent can read the wiki but cannot
+refresh it or its index. For the sandbox mounts, see
+[running a plugin in scc-agent-sandbox](https://github.com/milechin/scc-agent-sandbox/blob/main/docs/claude-code.md#loading-a-plugin---plugin-dir).
+
+**If it fails.**
+
+- `... exists but is not a git clone; refusing to touch it`: the target directory already
+  exists and has no `.git`. Remove it if it is empty (`rmdir`), or choose another `WIKI_DIR`.
+- `401` / `403`: the token or login lacks access, the token expired, or the organization
+  has not approved fine-grained tokens.
+- `404`: the token cannot see the repository, or the wiki has no pages yet.
+- `cannot write ...`: the clone or its parent directory is read-only for you; run `update`
+  as a user who can write there.
+
 ---
 
 ## What is in here
@@ -87,7 +167,8 @@ or `/reload-plugins`.
 Add the repo as a plugin marketplace or install from a local path with `/plugin`
 (see `claude plugin --help`). A marketplace install copies the plugin into
 `~/.claude/plugins/cache/`, so the wiki clone path (`$WIKI_DIR`) and the token file
-stay where `scripts/wiki-sync.sh` documents them, not inside the plugin.
+stay where `scripts/wiki-sync.sh` documents them, not inside the plugin; the generated wiki index is written
+inside the clone too, so the plugin directory is never written to and a read-only shared install works.
 
 ### Verify the install
 

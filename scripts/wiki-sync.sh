@@ -20,7 +20,8 @@
 # argument, never printed, and never written to .git/config: git receives it through
 # GIT_CONFIG_* environment variables only.
 #
-# Scope: writes only inside $WIKI_DIR and to $INDEX_FILE. Never pushes, resets, or deletes.
+# Scope: writes only inside $WIKI_DIR (the index defaults to $WIKI_DIR/.wiki-index.md) and to $INDEX_FILE.
+# Never writes into the plugin directory, so a shared read-only install works. Never pushes, resets, or deletes.
 
 set -u
 
@@ -29,7 +30,7 @@ WIKI_DIR="${WIKI_DIR:-/projectnb/dvm-rcs/projects/git/software_installation.wiki
 WIKI_TOKEN_FILE="${WIKI_TOKEN_FILE:-$HOME/.config/install_agent/wiki-token}"
 STALE_DAYS="${STALE_DAYS:-30}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-INDEX_FILE="${INDEX_FILE:-$REPO_DIR/references/wiki-index.md}"
+INDEX_FILE="${INDEX_FILE:-${WIKI_DIR%/}/.wiki-index.md}"   # inside the clone: one read-only bind covers both; the plugin dir is never written
 
 die() { echo "wiki-sync: $*" >&2; exit 3; }
 
@@ -108,6 +109,11 @@ local_head() { git -C "$WIKI_DIR" rev-parse HEAD; }
 build_index() {
     cloned || die "not cloned: $WIKI_DIR"
     local head date f name title
+    # Keep the generated file out of the clone's `git status` (a dotfile, so the *.md globs skip it).
+    if [ "$INDEX_FILE" = "${WIKI_DIR%/}/.wiki-index.md" ]; then
+        grep -qxF '/.wiki-index.md*' "$WIKI_DIR/.git/info/exclude" 2>/dev/null \
+            || echo '/.wiki-index.md*' >> "$WIKI_DIR/.git/info/exclude" 2>/dev/null || true
+    fi
     head=$(local_head); date=$(git -C "$WIKI_DIR" log -1 --format=%cd --date=short)
     mkdir -p "$(dirname "$INDEX_FILE")" || die "cannot create $(dirname "$INDEX_FILE")"
     {

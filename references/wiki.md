@@ -29,9 +29,11 @@ Page file names can contain `:`, `(`, `)` or `"`, so quote them in a shell:
 
 ## Finding the right page
 
-`<plugin-root>/scripts/wiki-sync.sh index` writes `<plugin-root>/references/wiki-index.md` from the clone: every
+`<plugin-root>/scripts/wiki-sync.sh index` writes `$WIKI_DIR/.wiki-index.md` (inside the clone, never in the plugin;
+`wiki-sync.sh info` prints its path on the `index:` line) from the clone: every
 page's title and every heading, each with its anchor. The file is generated, not tracked,
-and is rebuilt by `update`. Check it before relying on it:
+and is rebuilt by `update`. Check it before relying on it. It is written by a human on the host:
+when the clone is read-only (a sandbox), `index` fails, so say so and tell the user to rebuild it:
 
 ```bash
 <plugin-root>/scripts/wiki-sync.sh index --check     # exit 0 current, 1 stale or missing

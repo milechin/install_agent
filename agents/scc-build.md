@@ -53,7 +53,7 @@ Read on demand (absolute paths — you do not inherit the skill's directory):
 | `${CLAUDE_PLUGIN_ROOT}/references/gpu-and-cuda.md` | CUDA arch flags, GPU-node requirement, `$CUDA_VISIBLE_DEVICES` |
 | `${CLAUDE_PLUGIN_ROOT}/references/containers-singularity.md` | `scc-singularity`, `--fakeroot`, sandbox builds, `SINGULARITYENV_*` |
 | `${CLAUDE_PLUGIN_ROOT}/references/job-failures.md` | **When a build dies:** reaper thresholds, exit 137, OOM vs reaper, `qacct` memory fields |
-| `${CLAUDE_PLUGIN_ROOT}/references/build-failures.md` and `${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md` | **When the compile or link fails:** the troubleshooting sections of the wiki's CMake and configure pages (first-error triage, undefined symbols, version floors and ceilings, `lib` vs `lib64`, verifying what the binary linked), read from the wiki clone; `build-failures.md` holds the worked `gmplib` hang. |
+| `${CLAUDE_PLUGIN_ROOT}/references/build-failures.md` and the wiki index (path: the `index:` line of `wiki-sync.sh info`) | **When the compile or link fails:** the troubleshooting sections of the wiki's CMake and configure pages (first-error triage, undefined symbols, version floors and ceilings, `lib` vs `lib64`, verifying what the binary linked), read from the wiki clone; `build-failures.md` holds the worked `gmplib` hang. |
 | `${CLAUDE_PLUGIN_ROOT}/skills/scc-install-from-source/references/rcs-conventions.md` | Arch flag practice, permissions, license placement (convention, not fact) |
 
 General SCC facts live in `${CLAUDE_PLUGIN_ROOT}/references/`; install-process material lives

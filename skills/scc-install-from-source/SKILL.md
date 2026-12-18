@@ -214,7 +214,7 @@ they write `<plugin-root>` or `<skill-dir>` they mean these two paths.
 
 | File | Read it when |
 |------|--------------|
-| `wiki.md` | **Read first.** How to read the RCS installation wiki and find a page through the generated `wiki-index.md`. Many procedures now live there only. |
+| `wiki.md` | **Read first.** How to read the RCS installation wiki and find a page through the generated wiki index. Many procedures now live there only. |
 | `scc-environment.md` | Orienting: OS, `distro` mapping, `$TMPDIR`, quotas, package-directory permissions, login vs compute nodes. |
 | `lmod.md` | Site Lmod functions (internals), module-load logging, compiler families. The module tree, categories and `SCC_<PKG>_*` are on the wiki. |
 | `sge-job-settings.md` | Reading a job and requesting resources: `NSLOTS`, `PE`, `h_rt`, `qstat`, `qconf`. |
@@ -252,8 +252,9 @@ procedures, and several references now point to it instead of repeating it. It i
    old, say how old and let the user decide whether to refresh it
    (`${CLAUDE_PLUGIN_ROOT}/scripts/wiki-sync.sh update --as-me`, run by them). If
    `${CLAUDE_PLUGIN_ROOT}/scripts/wiki-sync.sh index --check` exits 1, run `${CLAUDE_PLUGIN_ROOT}/scripts/wiki-sync.sh index`
-   (it only reads the clone). Then read
-   `${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md` and open the wiki pages that match the install.
+   (it only reads the clone and writes the index inside it; if that fails because the clone is read-only,
+   tell the user to rebuild it on the host). Then read the wiki index (the path on the `index:` line
+   of `info`) and open the wiki pages that match the install.
 1. **Must be on a compute node, not a login node.** Builds never run on login
    nodes. Verify the interactive job:
    ```bash
@@ -377,7 +378,7 @@ delete rule and the `scc-build` hand-off all still apply, and the yaml's values 
 The resulting `/share/pkg.8/<pkg>/<version>/` — `DIST/` `src/` `build/`
 `install/` `test/` plus `notes.txt` and `modulefile.lua` — is **your writable
 scope**. What each directory is for: `references/newpkg.md` and the wiki's basic install page
-(`${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md`).
+(the wiki index; see `wiki.md`).
 
 Create `install/scripts/` (inside the package dir) if the package ships a
 user-side setup script.
@@ -456,7 +457,7 @@ anything. Mechanism, reproduction and the worked comparison:
 `${CLAUDE_PLUGIN_ROOT}/references/build-failures.md`.
 
 **Read the wiki's page on the module tree for this step** (find it through
-`${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md`) — which tree a module comes from and why an install
+the wiki index, see `wiki.md`) — which tree a module comes from and why an install
 directory is not evidence that a module is published. The page states no counts, so
 there is nothing here to drift.
 
@@ -616,7 +617,7 @@ the `help`/`whatis` blocks, the prereq guard (from your `newpkg` prereqs), and
 
 ## Step 8 — Test
 
-> The wiki's test-writing guide is the procedure (`${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md`) —
+> The wiki's test-writing guide is the procedure (the wiki index; see `wiki.md`) —
 > `test.qsub` must print the literal word `Passed` **and nothing else**; PkgAutoTest
 > fails a test that emits any other line. `references/testing-and-promotion.md` holds
 > the harness internals.

@@ -369,7 +369,7 @@ if [ -d "$WIKI/.git" ]; then
   assert_fail "the wiki index matches the clone (scripts/wiki-sync.sh index --check)" "wiki.md" \
     "'$REPO/scripts/wiki-sync.sh' index --check >/dev/null"
   assert_fail "the index lists every wiki page" "wiki.md" \
-    "n=\$(ls '$WIKI'/*.md | wc -l); [ \$(grep -c '^## ' '$GENREF/wiki-index.md') -eq \$n ]"
+    "n=\$(ls '$WIKI'/*.md | wc -l); [ \$(grep -c '^## ' '$WIKI/.wiki-index.md') -eq \$n ]"
   # A page name in a reference goes stale when the page is renamed. The index exists so
   # that no reference has to carry one.
   assert_fail "no reference or skill file names a wiki page" "references" \
