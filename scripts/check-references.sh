@@ -2,8 +2,8 @@
 #
 # check-references.sh — validate the claims in the SCC reference files
 #
-#   .claude/references/                                    general SCC facts (8)
-#   .claude/skills/scc-install-from-source/references/      the install process (7)
+#   references/                                            general SCC facts
+#   skills/scc-install-from-source/references/             the install process
 #
 # STRICTLY READ-ONLY. This script never creates, modifies or deletes anything, never
 # submits a job, and never provokes a system daemon. See "SAFETY" below.
@@ -144,11 +144,11 @@ done
 
 # Locate the two reference sets relative to this script, so the check works from anywhere.
 REPO=$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)
-GENREF="$REPO/.claude/references"
-INSREF="$REPO/.claude/skills/scc-install-from-source/references"
+GENREF="$REPO/references"
+INSREF="$REPO/skills/scc-install-from-source/references"
 
 head2 "Layout — general facts vs install process"
-assert_fail "general references live in .claude/references/" "layout" "[ -d '$GENREF' ]"
+assert_fail "general references live in references/" "layout" "[ -d '$GENREF' ]"
 assert_fail "install references live under the skill" "layout" "[ -d '$INSREF' ]"
 assert_fail "general: wiki.md" "layout" "[ -f '$GENREF/wiki.md' ]"
 for f in scc-environment lmod sge-job-settings job-failures build-failures gpu-and-cuda mpi-and-openmp containers-singularity language-ecosystems; do
@@ -165,13 +165,17 @@ assert_fail "every cross-file markdown link resolves" "layout" \
   "for d in '$GENREF' '$INSREF'; do for f in \$d/*.md; do for t in \$(grep -ohE '\\]\\(([./a-z-]+)\\.md\\)' \"\$f\" | sed 's/](\\(.*\\))/\\1/'); do [ -f \"\$d/\$t\" ] || exit 1; done; done; done"
 
 SKILLMD="$INSREF/../SKILL.md"
-AGENTMD="$REPO/.claude/agents/scc-build.md"
+AGENTMD="$REPO/agents/scc-build.md"
 assert_fail "every reference path cited in SKILL.md exists" "SKILL.md" \
-  "for p in \$(grep -ohE '(\\.claude/references|references)/[a-z-]+\\.md' '$SKILLMD' | sort -u); do case \$p in .claude/*) f=\"$REPO/\$p\";; *) f=\"$INSREF/../\$p\";; esac; [ -f \"\$f\" ] || exit 1; done"
+  "for p in \$(grep -ohE '(\\\$\\{CLAUDE_PLUGIN_ROOT\\}/|\\\$\\{CLAUDE_SKILL_DIR\\}/)?references/[a-z-]+\\.md' '$SKILLMD' | sort -u); do case \$p in \\\${CLAUDE_PLUGIN_ROOT}/*) f=\"$REPO/\${p#*/}\";; \\\${CLAUDE_SKILL_DIR}/*) f=\"$INSREF/../\${p#*/}\";; *) f=\"$INSREF/../\$p\";; esac; [ -f \"\$f\" ] || { echo \"missing: \$p\" >&2; exit 1; }; done"
 assert_fail "every reference path cited in scc-build.md exists" "scc-build.md" \
-  "for p in \$(grep -ohE '\\.claude/[a-z/-]*references/[a-z-]+\\.md' '$AGENTMD' | sort -u); do [ -f \"$REPO/\$p\" ] || exit 1; done"
+  "for p in \$(grep -ohE '\\\$\\{CLAUDE_PLUGIN_ROOT\\}/[a-z/-]*references/[a-z-]+\\.md' '$AGENTMD' | sort -u); do [ -f \"$REPO/\${p#*/}\" ] || exit 1; done"
 assert_fail "SKILL.md routes both reference sets" "SKILL.md" \
-  "grep -q '\\.claude/references/' '$SKILLMD' && grep -q 'references/finding-prior-installs.md' '$SKILLMD'"
+  "grep -qF '\${CLAUDE_PLUGIN_ROOT}/references/' '$SKILLMD' && grep -q 'references/finding-prior-installs.md' '$SKILLMD'"
+assert_fail "no file points at the old .claude/ layout" "layout" \
+  "! grep -rIlE '\\.claude/(references|skills|agents)' '$REPO/skills' '$REPO/agents' '$REPO/references' '$REPO/scripts' '$REPO/CLAUDE.md' '$REPO/README.md' --exclude=wiki-index.md"
+assert_fail "plugin.json names the plugin" "layout" \
+  "grep -q '\"name\": \"install-agent\"' '$REPO/.claude-plugin/plugin.json'"
 assert_fail "SKILL.md does not contradict the notes.txt path convention" "SKILL.md" \
   "! grep -q 'Use absolute .*paths in .notes.txt' '$SKILLMD'"
 assert_fail "SKILL.md requires dependency modules to resolve via module avail/load" "SKILL.md" \
@@ -185,7 +189,7 @@ assert_fail "SKILL.md rule 5 forbids leaving the node without approval" "SKILL.m
 assert_fail "scc-build.md forbids ssh and knows the build-node exception" "scc-build.md" \
   "grep -q 'Never change host' '$AGENTMD' && grep -q 'scc-i01' '$AGENTMD'"
 assert_fail "containers ref documents the image cache redirect" "containers-singularity.md" \
-  "grep -q 'SINGULARITY_CACHEDIR' '$REPO/.claude/references/containers-singularity.md'"
+  "grep -q 'SINGULARITY_CACHEDIR' '$GENREF/containers-singularity.md'"
 assert_fail "containers ref names the build nodes and says builds there have no NSLOTS" "containers-singularity.md" \
   "grep -q 'scc-i01' '$GENREF/containers-singularity.md' && grep -q 'NSLOTS. is unset' '$GENREF/containers-singularity.md'"
 assert_fail "scc-environment.md sends the reader to the wiki for the module trees" "scc-environment.md" \
@@ -528,7 +532,7 @@ if compgen -G "$REPO/tests/cases/*.env" >/dev/null 2>&1; then
     cver=$(sed -n 's/^VER=//p' "$cf" | head -1)
     [ -n "$cpkg" ] && [ -n "$cver" ] || continue
     assert_fail "no reference names $cpkg/$cver" "$(basename "$cf")" \
-      "! grep -rqF -- '$cpkg/$cver' '$REPO/.claude/references' '$REPO/.claude/skills/scc-install-from-source/references' '$REPO/.claude/skills/scc-install-from-source/SKILL.md'"
+      "! grep -rqF -- '$cpkg/$cver' '$GENREF' '$INSREF' '$SKILLMD'"
   done
 else
   skip "no case files found" "tests/cases"

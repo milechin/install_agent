@@ -9,14 +9,15 @@ installs on the SCC.
 
 | Path | What it is |
 |------|-----------|
-| `.claude/skills/scc-install-from-source/SKILL.md` | The install playbook (9 steps: research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
-| `.claude/references/` | **Ten general SCC references** — `wiki.md` (how to read the wiki and use its generated index), environment, Lmod, SGE, job failures, build failures, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral facts usable by any skill. Where the wiki documents a procedure, the reference points to it instead of repeating it. |
-| `.claude/skills/scc-install-from-source/references/` | **Eight install-process references** — `newpkg`, notes/modulefile templates, install styles, testing/promotion, finding prior installs, `upstream-recipes.md` (deriving dependencies from Spack/conda-forge/bioconda), `module-install-from-yaml.md` (which `module_input.yaml` field feeds which skill step — a mapping, not a second procedure), and `rcs-conventions.md` (staff practice, labeled as convention). |
-| `.claude/skills/scc-install-from-source/tools/` | `run_newpkg.sh` + `module_input.yaml`: a scripted `newpkg` feed that handles the `rcstools` category and, with `PKG_ROOT=$SANDBOX/pkg.8`, practice mode (it answers `newpkg`'s "not in /share/pkg.8" prompt itself). |
-| `scripts/wiki-sync.sh` | `info` / `status` / `update` / `index` for a local clone of the bu-rcs/software_installation **wiki** (`$WIKI_DIR`, default outside this repo). `status` exits 1 when the clone is behind the remote. The wiki is the **single copy of the install procedures**; the references hold only what the wiki does not say and send the reader to it for the rest, **without naming pages or sections**. `index` writes `.claude/references/wiki-index.md` (generated, git-ignored): every page's title and headings with anchors, rebuilt by `update`. That index is how the agent finds a page, so a renamed wiki page cannot leave a stale pointer. `SKILL.md` stops if the clone is missing. When the wiki and a reference disagree, fix whichever is wrong against the cluster. The wiki is **private**: needs a read-only token in `~/.config/install_agent/wiki-token`; network git ignores stored logins/`~/.netrc`. `update --as-me` (interactive terminal only, run by a human) uses the human's own git login instead. Never pushes. |
+| `.claude-plugin/plugin.json` | The plugin manifest. The repo root **is** the plugin (`install-agent`): `skills/`, `agents/`, `references/` and `scripts/` sit at the root, and Claude loads it with `--plugin-dir`. |
+| `skills/scc-install-from-source/SKILL.md` | The install playbook (9 steps: research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
+| `references/` | **Ten general SCC references** — `wiki.md` (how to read the wiki and use its generated index), environment, Lmod, SGE, job failures, build failures, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral facts usable by any skill. Where the wiki documents a procedure, the reference points to it instead of repeating it. |
+| `skills/scc-install-from-source/references/` | **Eight install-process references** — `newpkg`, notes/modulefile templates, install styles, testing/promotion, finding prior installs, `upstream-recipes.md` (deriving dependencies from Spack/conda-forge/bioconda), `module-install-from-yaml.md` (which `module_input.yaml` field feeds which skill step — a mapping, not a second procedure), and `rcs-conventions.md` (staff practice, labeled as convention). |
+| `skills/scc-install-from-source/tools/` | `run_newpkg.sh` + `module_input.yaml`: a scripted `newpkg` feed that handles the `rcstools` category and, with `PKG_ROOT=$SANDBOX/pkg.8`, practice mode (it answers `newpkg`'s "not in /share/pkg.8" prompt itself). |
+| `scripts/wiki-sync.sh` | `info` / `status` / `update` / `index` for a local clone of the bu-rcs/software_installation **wiki** (`$WIKI_DIR`, default outside this repo). `status` exits 1 when the clone is behind the remote. The wiki is the **single copy of the install procedures**; the references hold only what the wiki does not say and send the reader to it for the rest, **without naming pages or sections**. `index` writes `references/wiki-index.md` (generated, git-ignored): every page's title and headings with anchors, rebuilt by `update`. That index is how the agent finds a page, so a renamed wiki page cannot leave a stale pointer. `SKILL.md` stops if the clone is missing. When the wiki and a reference disagree, fix whichever is wrong against the cluster. The wiki is **private**: needs a read-only token in `~/.config/install_agent/wiki-token`; network git ignores stored logins/`~/.netrc`. `update --as-me` (interactive terminal only, run by a human) uses the human's own git login instead. Never pushes. |
 | `scripts/check-references.sh` | Read-only validation that the references are **accurate** — about 165 assertions (about 175 with `--net`). Run after editing a reference. |
 | `tests/` | Framework testing whether the references are **sufficient**: runs the agent against a real install inside a `bwrap` jail (`/share` read-only, target version blinded) and scores the tangents it took. See `tests/README.md`. |
-| `.claude/agents/scc-build.md` | Sub-agent that executes the approved compile inside the interactive job and reports back. |
+| `agents/scc-build.md` | Sub-agent that executes the approved compile inside the interactive job and reports back. |
 | `sandbox/` | A convenient disposable practice tree (gitignored). Practice mode actually prompts for any sandbox path; this one is just a handy default for in-repo testing. |
 
 
@@ -28,7 +29,7 @@ installs on the SCC.
 ## Environment facts (the SCC)
 
 > Condensed. Full detail, with verification commands, lives in
-> `.claude/references/` (general SCC facts) and the skill's own `references/`
+> `references/` (general SCC facts) and the skill's own `references/`
 > (the install process).
 
 - **AlmaLinux 8.10** (`/usr/local/etc/distro` → `alma8`). The `.7`/`.8`/`.9`
@@ -63,15 +64,19 @@ they change.
 ## Running an install
 
 1. From a login node: `qrsh -P <project> -pe omp <cores>` (sets `$NSLOTS`).
-2. `cd /projectnb/dvm-rcs/projects/git/install_agent` and run `claude`.
-3. Trigger `/scc-install-from-source`. For a **practice run**, say so — the skill
+2. Run `claude --plugin-dir /projectnb/dvm-rcs/projects/git/install_agent` from any directory.
+3. Trigger `/install-agent:scc-install-from-source`. For a **practice run**, say so — the skill
    will ask for a sandbox directory (the repo's `sandbox/` is a fine choice) and
    use it instead of `/share` (see the skill's Practice mode).
 
 ## Adding / tuning skills and agents
 
-- Skills: `.claude/skills/<name>/SKILL.md` with `name` + `description`
-  frontmatter. Agents: `.claude/agents/<name>.md`.
+- Skills: `skills/<name>/SKILL.md` with `name` + `description`
+  frontmatter. Agents: `agents/<name>.md`. Both are namespaced by the plugin name.
+- **Paths in skill/agent text** use `${CLAUDE_PLUGIN_ROOT}` and `${CLAUDE_SKILL_DIR}`; Claude
+  Code substitutes them in `SKILL.md` and agent bodies but **not** in files read with `Read`
+  and **not** in the Bash environment. So `SKILL.md` states the resolved paths, and the
+  reference files write `<plugin-root>` / `<skill-dir>`. Never hard-code a repo path.
 - **References state facts, not preferences.** A new claim in
   `references/*.md` must be checkable by a command that file lists; anything
   attested only by a single installer's `notes.txt` comment does not belong

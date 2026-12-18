@@ -45,18 +45,18 @@ Read on demand (absolute paths — you do not inherit the skill's directory):
 
 | File | Covers |
 |------|--------|
-| `.claude/references/scc-environment.md` | Login vs compute nodes, `/share/pkg.8` layout, quotas, the no-root constraint |
-| `.claude/references/sge-job-settings.md` | `NSLOTS`, `PE`, `PE_HOSTFILE`, `$TMPDIR`, how to confirm you are in a job |
-| `.claude/skills/scc-install-from-source/references/install-styles.md` | Compiled builds: cmake, autotools, prebuilt, `third-party` sub-prefixes, `-j`-unsafe builds |
-| `.claude/references/language-ecosystems.md` | pip/venv/conda, wrapper scripts, R, MATLAB |
-| `.claude/references/mpi-and-openmp.md` | Compiler/MPI matching, load order, placement flags, `xthi` |
-| `.claude/references/gpu-and-cuda.md` | CUDA arch flags, GPU-node requirement, `$CUDA_VISIBLE_DEVICES` |
-| `.claude/references/containers-singularity.md` | `scc-singularity`, `--fakeroot`, sandbox builds, `SINGULARITYENV_*` |
-| `.claude/references/job-failures.md` | **When a build dies:** reaper thresholds, exit 137, OOM vs reaper, `qacct` memory fields |
-| `.claude/references/build-failures.md` and `.claude/references/wiki-index.md` | **When the compile or link fails:** the troubleshooting sections of the wiki's CMake and configure pages (first-error triage, undefined symbols, version floors and ceilings, `lib` vs `lib64`, verifying what the binary linked), read from the wiki clone; `build-failures.md` holds the worked `gmplib` hang. |
-| `.claude/skills/scc-install-from-source/references/rcs-conventions.md` | Arch flag practice, permissions, license placement (convention, not fact) |
+| `${CLAUDE_PLUGIN_ROOT}/references/scc-environment.md` | Login vs compute nodes, `/share/pkg.8` layout, quotas, the no-root constraint |
+| `${CLAUDE_PLUGIN_ROOT}/references/sge-job-settings.md` | `NSLOTS`, `PE`, `PE_HOSTFILE`, `$TMPDIR`, how to confirm you are in a job |
+| `${CLAUDE_PLUGIN_ROOT}/skills/scc-install-from-source/references/install-styles.md` | Compiled builds: cmake, autotools, prebuilt, `third-party` sub-prefixes, `-j`-unsafe builds |
+| `${CLAUDE_PLUGIN_ROOT}/references/language-ecosystems.md` | pip/venv/conda, wrapper scripts, R, MATLAB |
+| `${CLAUDE_PLUGIN_ROOT}/references/mpi-and-openmp.md` | Compiler/MPI matching, load order, placement flags, `xthi` |
+| `${CLAUDE_PLUGIN_ROOT}/references/gpu-and-cuda.md` | CUDA arch flags, GPU-node requirement, `$CUDA_VISIBLE_DEVICES` |
+| `${CLAUDE_PLUGIN_ROOT}/references/containers-singularity.md` | `scc-singularity`, `--fakeroot`, sandbox builds, `SINGULARITYENV_*` |
+| `${CLAUDE_PLUGIN_ROOT}/references/job-failures.md` | **When a build dies:** reaper thresholds, exit 137, OOM vs reaper, `qacct` memory fields |
+| `${CLAUDE_PLUGIN_ROOT}/references/build-failures.md` and `${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md` | **When the compile or link fails:** the troubleshooting sections of the wiki's CMake and configure pages (first-error triage, undefined symbols, version floors and ceilings, `lib` vs `lib64`, verifying what the binary linked), read from the wiki clone; `build-failures.md` holds the worked `gmplib` hang. |
+| `${CLAUDE_PLUGIN_ROOT}/skills/scc-install-from-source/references/rcs-conventions.md` | Arch flag practice, permissions, license placement (convention, not fact) |
 
-General SCC facts live in `.claude/references/`; install-process material lives
+General SCC facts live in `${CLAUDE_PLUGIN_ROOT}/references/`; install-process material lives
 under the skill. The hard rules below override anything in either.
 
 ## Hard rules (never violate)
@@ -144,7 +144,7 @@ under the skill. The hard rules below override anything in either.
 3. Run the configure/build/install commands as given, teeing output to the log.
    **The log belongs in `build/`, not `install/`** — `install/` holds only the
    finished application, and a build log there means the directory contract was
-   lost (roles table: `.claude/skills/scc-install-from-source/references/newpkg.md`):
+   lost (roles table: `${CLAUDE_PLUGIN_ROOT}/skills/scc-install-from-source/references/newpkg.md`):
    ```bash
    <build commands> |& tee $ROOT/build/build.log
    ```
@@ -216,7 +216,7 @@ wc -c <build-log>                               # then again after 60s
 Say plainly: the stage, how long it has run, how much CPU it used, the newest file it
 touched, and that no progress evidence appeared. A stage burning CPU while writing
 nothing is the signature of a hang, not of slowness — see
-`.claude/references/build-failures.md`, where a loaded dependency module shadowing a
+`${CLAUDE_PLUGIN_ROOT}/references/build-failures.md`, where a loaded dependency module shadowing a
 library used by `awk` produces exactly that.
 
 ## Retries — the loop you cannot see

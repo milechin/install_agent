@@ -1,0 +1,5 @@
+{
+  "name": "install-agent",
+  "description": "Skills and sub-agents for installing software on the BU Shared Computing Cluster (SCC) as Lmod modules, following RCS staff conventions.",
+  "author": { "name": "BU Research Computing Services" }
+}

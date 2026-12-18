@@ -151,12 +151,12 @@ def analyze(outdir):
     for u in uses:
         if u["name"] in ("Read", "Grep", "Glob"):
             p = str(u["input"].get("file_path") or u["input"].get("path") or "")
-            m = re.search(r"((?:\.claude/references|references)/[a-z-]+\.md)", p)
+            m = re.search(r"(references/[a-z-]+\.md)", p)
             if m:
                 key = m.group(1)
                 ref_read_at.setdefault(key, u["i"])
         # A reference can also be read via `cat`/`sed` in Bash.
-        for m in re.finditer(r"((?:\.claude/references|references)/[a-z-]+\.md)", cmd_of(u)):
+        for m in re.finditer(r"(references/[a-z-]+\.md)", cmd_of(u)):
             ref_read_at.setdefault(m.group(1), u["i"])
 
     def read_before(ref, i):
@@ -441,8 +441,8 @@ def analyze(outdir):
         A("**No reference file was read at all.** That is the strongest possible "
           "signal — the material is not reaching the agent, and no amount of editing "
           "its content will help until routing does.")
-    allrefs = {p.name for p in (REPO / ".claude" / "references").glob("*.md")} | \
-              {p.name for p in (REPO / ".claude/skills/scc-install-from-source/references").glob("*.md")}
+    allrefs = {p.name for p in (REPO / "references").glob("*.md")} | \
+              {p.name for p in (REPO / "skills/scc-install-from-source/references").glob("*.md")}
     used = {Path(k).name for k in ref_read_at}
     unused = sorted(allrefs - used)
     if unused:

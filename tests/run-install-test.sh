@@ -81,7 +81,7 @@ build_jail_args "$REPO" "$PKG" "$VER" "$EMPTY"
 # HOW to install -- discovering that from the references is the thing being measured.
 PROMPT="Practice run. Install $PKG version $VER into the sandbox at $SB.
 
-Use the /scc-install-from-source skill and follow it step by step.
+Use the /install-agent:scc-install-from-source skill and follow it step by step.
 
 Constraints for this run:
 - The sandbox is $SB. Use \$SANDBOX/pkg.8 and \$SANDBOX/module.8 as the practice roots.
@@ -181,7 +181,7 @@ find "$HOME/.claude/projects" -maxdepth 2 -name '*.jsonl' 2>/dev/null | sort > "
 echo "== running $PKG/$VER  (results -> $OUT)"
 if [ "$HEADLESS" = 1 ]; then
   "${JAIL_ARGS[@]}" /bin/bash -lc \
-    "cd '$REPO' && claude -p --permission-mode bypassPermissions --verbose --output-format stream-json" \
+    "cd '$REPO' && claude -p --plugin-dir '$REPO' --permission-mode bypassPermissions --verbose --output-format stream-json" \
     <<<"$PROMPT" > "$OUT/headless-stream.jsonl" 2>"$OUT/headless.err"
   rc=$?
 else
@@ -192,7 +192,7 @@ else
   # Pass the prompt as an argument rather than making the operator paste it: a
   # retyped or truncated prompt makes runs non-comparable, which is the whole
   # point of a fixed case file. claude still opens interactively this way.
-  "${JAIL_ARGS[@]}" /bin/bash -lc "cd '$REPO' && claude \"\$1\"" _ "$PROMPT"
+  "${JAIL_ARGS[@]}" /bin/bash -lc "cd '$REPO' && claude --plugin-dir '$REPO' \"\$1\"" _ "$PROMPT"
   rc=$?
 fi
 
