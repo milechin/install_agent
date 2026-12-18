@@ -26,7 +26,7 @@
 set -u
 
 WIKI_URL="${WIKI_URL:-https://github.com/bu-rcs/software_installation.wiki.git}"
-WIKI_DIR="${WIKI_DIR:-/projectnb/dvm-rcs/projects/git/software_installation.wiki}"
+WIKI_DIR="${WIKI_DIR:-$PWD/wiki}"   # default: ./wiki in the directory you run from (set WIKI_DIR to pin it elsewhere)
 WIKI_TOKEN_FILE="${WIKI_TOKEN_FILE:-$HOME/.config/install_agent/wiki-token}"
 STALE_DAYS="${STALE_DAYS:-30}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

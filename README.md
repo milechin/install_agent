@@ -88,15 +88,25 @@ The token is read from that file, never from the command line, and is never stor
 clone's git config. (If a fine-grained token cannot read wikis in your organization, a
 classic token with `repo` scope is the fallback.)
 
-**Where the clone goes.** The default is
-`/projectnb/dvm-rcs/projects/git/software_installation.wiki`. To put it somewhere else, set
-`WIKI_DIR` to an **absolute path that does not exist yet**, both for the first `update` and
-in the shell you launch Claude from (the skill's scripts read `$WIKI_DIR`):
+**Where the clone goes.** By default it is a folder named `wiki` in the **directory you run the
+script from**, normally your project or working directory:
+
+```bash
+cd ~/myproject                                      # your working directory
+/path/to/install_agent/scripts/wiki-sync.sh update --as-me    # creates ~/myproject/wiki
+claude --plugin-dir /path/to/install_agent          # launch from the same directory
+```
+
+The default follows the current directory, so launch Claude (and run `update`) from the same
+place, or pin the location by setting `WIKI_DIR` to an **absolute path** in both
+(the skill's scripts read `$WIKI_DIR`). The target must not already exist unless it is a clone:
 
 ```bash
 export WIKI_DIR=$HOME/software_installation.wiki
 scripts/wiki-sync.sh update --as-me
 ```
+
+Add `wiki/` to the project's `.gitignore` if the working directory is a git repository.
 
 `update` also writes the **page index** the agent uses to find the right wiki page, as
 `$WIKI_DIR/.wiki-index.md`. It sits inside the clone, so nothing is ever written into the

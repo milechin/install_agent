@@ -364,7 +364,7 @@ else
 fi
 
 head2 "Wiki pointers (the references name no wiki page or section)"
-WIKI="${WIKI_DIR:-/projectnb/dvm-rcs/projects/git/software_installation.wiki}"
+WIKI="${WIKI_DIR:-$PWD/wiki}"
 if [ -d "$WIKI/.git" ]; then
   assert_fail "the wiki index matches the clone (scripts/wiki-sync.sh index --check)" "wiki.md" \
     "'$REPO/scripts/wiki-sync.sh' index --check >/dev/null"

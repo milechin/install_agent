@@ -16,7 +16,7 @@ The wiki is a **private** repo. The agent reads a local clone, never the network
 <plugin-root>/scripts/wiki-sync.sh status    # exit 1 when the clone is behind the remote
 ```
 
-The clone is `$WIKI_DIR` (default `/projectnb/dvm-rcs/projects/git/software_installation.wiki`);
+The clone is `$WIKI_DIR` (default `wiki` in the directory the session started in; `wiki-sync.sh info` prints the path in use);
 each page is a Markdown file named after the page, for example
 `$WIKI_DIR/<Page-Name>.md`. A human refreshes the clone with
 `<plugin-root>/scripts/wiki-sync.sh update --as-me` from an interactive terminal; the agent never does.
