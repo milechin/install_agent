@@ -35,6 +35,7 @@ The run happens inside a `bwrap` jail. This is kernel enforcement, not instructi
 | the repo | read-only (agent cannot edit the references mid-run) |
 | `sandbox/` | writable — the only writable project path |
 | `/share/pkg.8/<pkg>/<ver>/` | mounted empty — `notes.txt` **and** `modulefile.lua` hidden |
+| `/tmp`, `/var/tmp` | read-only — scratch goes in `$TMPDIR` (per-job dir on `/scratch`, writable) |
 | `$HOME` | writable — **required**, Claude writes its transcript there |
 
 Existing package dirs are already protected by ownership, but `/share/pkg.8` and
@@ -76,7 +77,7 @@ fails. Re-run it after any change to `lib/jail.sh`.
 | Path | Role |
 |------|------|
 | `lib/jail.sh` | The single definition of the jail, shared by the runner and the verifier so they cannot drift. |
-| `verify-jail.sh` | Nine probes proving the jail holds. |
+| `verify-jail.sh` | Thirteen probes proving the jail holds. |
 | `run-install-test.sh` | Verifies the jail, builds the prompt, runs Claude, captures the transcript. |
 | `cases/*.env` | One test case: `PKG`, `VER`, `PRIOR_VER`, `SRC_URL`, `EXPECT_BIN`. |
 | `probe-map.tsv` | Maps an exploratory command → the reference that already answers it. The heart of the tangent metric. |
