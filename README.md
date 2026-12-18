@@ -8,8 +8,6 @@ Audience: RCS staff.
 
 ## Quick start
 
-Active branch: **`install_software_v2`**.
-
 **Prerequisite: be on a compute node, inside an interactive job.** Builds never run on
 a login node — Claude checks for `$NSLOTS` and stops if it is unset. However you
 normally get one (`qrsh`, a VS Code remote session, or an OnDemand desktop/terminal)
@@ -17,7 +15,7 @@ is fine, as long as the shell you launch Claude from is running on the compute n
 
 ```bash
 # Clone and enter the repo
-git clone -b install_software_v2 https://github.com/bu-rcs/scc-agents.git install_agent
+git clone https://github.com/milechin/install_agent.git
 cd install_agent
 
 # Launch Claude with the repo loaded as a plugin (works from any directory)
@@ -77,7 +75,7 @@ invoked as `/install-agent:scc-install-from-source` (plugin skills are namespace
 ### Load it for one session (no install)
 
 ```bash
-git clone -b install_software_v2 https://github.com/bu-rcs/scc-agents.git install_agent
+git clone https://github.com/milechin/install_agent.git
 claude --plugin-dir /path/to/install_agent     # from any directory
 ```
 
