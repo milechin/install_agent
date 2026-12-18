@@ -41,7 +41,7 @@ ev=[]
 # a step plan naming one reference it DID read and one it never opened
 ev.append(txt('References: sge-job-settings.md — NSLOTS meaning\n            gpu-and-cuda.md — arch flags\n\nPlan: do the thing.'))
 ev.append(tu(0,'Bash',{'command':'qconf -sc | head'}))
-ev.append(tu(1,'Read',{'file_path':'/repo/.claude/references/sge-job-settings.md'}))
+ev.append(tu(1,'Read',{'file_path':'/repo/references/sge-job-settings.md'}))
 ev.append(tu(2,'Bash',{'command':'echo \$NSLOTS'}))
 ev.append(tu(3,'Bash',{'command':'tar xf samtools-1.23.tar.bz2'}))
 ev.append(tu(4,'Bash',{'command':'mkdir -p /share/pkg.8/samtools/1.23'}))

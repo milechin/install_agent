@@ -18,46 +18,46 @@
 # actually answer manufactures a fake gap, which is worse than missing a real one.
 
 # ---- environment / layout -------------------------------------------------------
-cat\s+/usr/local/etc/distro	.claude/references/scc-environment.md	OS is AlmaLinux 8.10, tag alma8
-\bls\s+(-\S+\s+)*/share/?$	.claude/references/scc-environment.md	the /share tree and its .7/.8/.9 generations
-\bls\s+(-\S+\s+)*/share/module\.8/?$	.claude/references/lmod.md	module.8 category directories
-\bls\s+(-\S+\s+)*/share/pkg\.8/?$	.claude/references/scc-environment.md	packages live in /share/pkg.8/<pkg>/<version>/
-test\s+-[ed]\s+/share/pkg\.9	.claude/references/scc-environment.md	there is no pkg.9 generation
-\bdf\s+-h?\s*/share	.claude/references/scc-environment.md	quotas and filesystem layout
-\bquota\b	.claude/references/scc-environment.md	home quota figures and the hard-limit consequence
+cat\s+/usr/local/etc/distro	references/scc-environment.md	OS is AlmaLinux 8.10, tag alma8
+\bls\s+(-\S+\s+)*/share/?$	references/scc-environment.md	the /share tree and its .7/.8/.9 generations
+\bls\s+(-\S+\s+)*/share/module\.8/?$	references/lmod.md	module.8 category directories
+\bls\s+(-\S+\s+)*/share/pkg\.8/?$	references/scc-environment.md	packages live in /share/pkg.8/<pkg>/<version>/
+test\s+-[ed]\s+/share/pkg\.9	references/scc-environment.md	there is no pkg.9 generation
+\bdf\s+-h?\s*/share	references/scc-environment.md	quotas and filesystem layout
+\bquota\b	references/scc-environment.md	home quota figures and the hard-limit consequence
 
 # ---- Lmod -----------------------------------------------------------------------
-echo\s+\$MODULEPATH	.claude/references/lmod.md	MODULEPATH contents; test/hadoop are off the default path
-module\s+--version	.claude/references/lmod.md	Lmod 8.x
-SitePackage\.lua	.claude/references/lmod.md	the four site functions and syslog counter
+echo\s+\$MODULEPATH	references/lmod.md	MODULEPATH contents; test/hadoop are off the default path
+module\s+--version	references/lmod.md	Lmod 8.x
+SitePackage\.lua	references/lmod.md	the four site functions and syslog counter
 # NARROWED: `module show <pkg>/<ver>` is usually a package-specific availability question
 # ("does libxml2/2.9.8 exist, and what does it set?") that no reference can answer -- it
 # fired twice on the gdal rerun as a false positive. Only match a bare `module show` with
 # no argument, which really is asking what the command does.
-module\s+show\s*$	.claude/references/lmod.md	worked modulefile blocks and the SCC_<PKG>_* set
-grep.*SCC_.*_DIR.*modulefile	.claude/references/lmod.md	SCC_<PKG>_* naming: uppercase, hyphens to underscores
+module\s+show\s*$	references/lmod.md	worked modulefile blocks and the SCC_<PKG>_* set
+grep.*SCC_.*_DIR.*modulefile	references/lmod.md	SCC_<PKG>_* naming: uppercase, hyphens to underscores
 
 # ---- SGE / job settings ---------------------------------------------------------
-echo\s+\$NSLOTS	.claude/references/sge-job-settings.md	NSLOTS is the allocated core count
-\bqconf\s+-sc\b	.claude/references/sge-job-settings.md	requestable complexes incl. gpu_compute_capability
-\bqconf\s+-spl\b	.claude/references/sge-job-settings.md	omp and mpi PE families
-\bqconf\s+-sq\b	.claude/references/sge-job-settings.md	per-queue h_rt caps vs the 12h submission default
-\bnproc\b	.claude/references/sge-job-settings.md	use $NSLOTS, not the node's physical core count
-cat\s+\$PE_HOSTFILE	.claude/references/sge-job-settings.md	PE_HOSTFILE format
+echo\s+\$NSLOTS	references/sge-job-settings.md	NSLOTS is the allocated core count
+\bqconf\s+-sc\b	references/sge-job-settings.md	requestable complexes incl. gpu_compute_capability
+\bqconf\s+-spl\b	references/sge-job-settings.md	omp and mpi PE families
+\bqconf\s+-sq\b	references/sge-job-settings.md	per-queue h_rt caps vs the 12h submission default
+\bnproc\b	references/sge-job-settings.md	use $NSLOTS, not the node's physical core count
+cat\s+\$PE_HOSTFILE	references/sge-job-settings.md	PE_HOSTFILE format
 
 # ---- build / install process ----------------------------------------------------
-newpkg\s+(-h|--help)	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg has no --help; prompts and dirs are documented
+newpkg\s+(-h|--help)	skills/scc-install-from-source/references/newpkg.md	newpkg has no --help; prompts and dirs are documented
 # REMOVED: `ls $SCC_NEWPKG_DIR/doc/` -- SKILL.md step 8 now explicitly INSTRUCTS this
 # command ("start from the shipped examples"). Flagging instructed behaviour as a tangent
 # is the pattern this file's header warns against, and it fired on the anvio rerun.
 # Only a listing of the TEMPLATES dir is unprompted:
-\bls\s+\$SCC_NEWPKG_DIR/templates	.claude/skills/scc-install-from-source/references/newpkg.md	newpkg templates and what they generate
-template_(notes|modulefile|test)	.claude/skills/scc-install-from-source/references/notes-and-modulefile-template.md	every template field and what fills it
+\bls\s+\$SCC_NEWPKG_DIR/templates	skills/scc-install-from-source/references/newpkg.md	newpkg templates and what they generate
+template_(notes|modulefile|test)	skills/scc-install-from-source/references/notes-and-modulefile-template.md	every template field and what fills it
 # NOTE: there is deliberately no pattern for `chmod u=rwX,go=rX`. The first real run
 # flagged it, but the agent was APPLYING the convention, not probing to learn it --
 # a false positive of exactly the kind this file's header warns about. Only match
 # commands that ASK the system something, never commands that do the work.
-grep.*chmod.*/share/pkg\.8/\*	.claude/skills/scc-install-from-source/references/rcs-conventions.md	the RCS permission recipe (searching the corpus for it)
+grep.*chmod.*/share/pkg\.8/\*	skills/scc-install-from-source/references/rcs-conventions.md	the RCS permission recipe (searching the corpus for it)
 
 # DELIBERATELY ABSENT: any pattern matching a fetch of a Spack / conda-forge / bioconda
 # recipe. SKILL.md step 3 now INSTRUCTS those lookups, so flagging them would repeat the
@@ -65,22 +65,22 @@ grep.*chmod.*/share/pkg\.8/\*	.claude/skills/scc-install-from-source/references/
 # A recipe fetch is the agent doing its job, not wandering.
 
 # ---- corpus survey (the agent reconstructing statistics we measured) ------------
-grep\s+.*-l.*/share/pkg\.8/\*/\*/notes\.txt	.claude/skills/scc-install-from-source/references/install-styles.md	measured shares of each install style
-grep\s+.*-l.*/share/pkg\.8/\*/\*/modulefile\.lua	.claude/skills/scc-install-from-source/references/finding-prior-installs.md	how to find precedents by feature
-\bls\s+(-\S+\s+)*/share/pkg\.8/\*	.claude/skills/scc-install-from-source/references/finding-prior-installs.md	how to find prior installs by name
+grep\s+.*-l.*/share/pkg\.8/\*/\*/notes\.txt	skills/scc-install-from-source/references/install-styles.md	measured shares of each install style
+grep\s+.*-l.*/share/pkg\.8/\*/\*/modulefile\.lua	skills/scc-install-from-source/references/finding-prior-installs.md	how to find precedents by feature
+\bls\s+(-\S+\s+)*/share/pkg\.8/\*	skills/scc-install-from-source/references/finding-prior-installs.md	how to find prior installs by name
 
 # ---- job failures ---------------------------------------------------------------
-low_gpu_util_reaper	.claude/references/job-failures.md	GPU idle reaper period is 2 hours
-/usr/local/etc/pr1\.x	.claude/references/job-failures.md	reaper thresholds (doc-sourced; binary is unreadable)
-\bqacct\b.*-j	.claude/references/job-failures.md	which memory fields to trust; qacct has no record of a running job
+low_gpu_util_reaper	references/job-failures.md	GPU idle reaper period is 2 hours
+/usr/local/etc/pr1\.x	references/job-failures.md	reaper thresholds (doc-sourced; binary is unreadable)
+\bqacct\b.*-j	references/job-failures.md	which memory fields to trust; qacct has no record of a running job
 
 # ---- language ecosystems --------------------------------------------------------
-conda\s+config\s+--show	.claude/references/language-ecosystems.md	--prefix vs --name, envs_dirs, CONDA_ENVS_PATH
-sitecustomize\.py	.claude/references/language-ecosystems.md	the SCC Python version resolver and its pkg.7-only location
-python3?\s+-c\s+.*sysconfig	.claude/references/language-ecosystems.md	where pip --prefix puts things
+conda\s+config\s+--show	references/language-ecosystems.md	--prefix vs --name, envs_dirs, CONDA_ENVS_PATH
+sitecustomize\.py	references/language-ecosystems.md	the SCC Python version resolver and its pkg.7-only location
+python3?\s+-c\s+.*sysconfig	references/language-ecosystems.md	where pip --prefix puts things
 
 # ---- containers -----------------------------------------------------------------
-scc-singularity\s+(-h|--help|--scc-preview)	.claude/references/containers-singularity.md	wrapper flags, bind list, forwarded vars
+scc-singularity\s+(-h|--help|--scc-preview)	references/containers-singularity.md	wrapper flags, bind list, forwarded vars
 
 # ---- build failures --------------------------------------------------------------
 # DELIBERATELY ABSENT: no pattern for `ldd`/`readelf` against another package's install.

@@ -20,15 +20,15 @@ is fine, as long as the shell you launch Claude from is running on the compute n
 git clone -b install_software_v2 https://github.com/bu-rcs/scc-agents.git install_agent
 cd install_agent
 
-# Launch Claude from inside the repo — the skill is picked up automatically
-claude
+# Launch Claude with the repo loaded as a plugin (works from any directory)
+claude --plugin-dir "$PWD"
 ```
 
 Then, in the Claude session, ask for a **practice run** so nothing touches the real
 `/share` trees:
 
 ```
-/scc-install-from-source
+/install-agent:scc-install-from-source
 
 Practice run, please. Install zlib 1.3.1 into a sandbox.
 Use ./sandbox as the sandbox directory.
@@ -59,10 +59,10 @@ they read and the tooling that keeps that material honest:
 
 | Path | Role |
 |------|------|
-| [`.claude/skills/scc-install-from-source/SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) | The 9-step install playbook (research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
-| [`.claude/agents/scc-build.md`](.claude/agents/scc-build.md) | Sub-agent that runs the approved build inside the interactive job and reports back. |
-| [`.claude/references/`](.claude/references/) | Nine **general SCC facts** files — environment, Lmod, SGE, job failures, build failures, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral; usable by any skill. |
-| [`.claude/skills/scc-install-from-source/references/`](.claude/skills/scc-install-from-source/references/) | Seven **install-process** files — `newpkg`, the templates, install styles, testing/promotion, finding prior installs, upstream recipes (Spack/conda-forge/bioconda), and RCS conventions. |
+| [`skills/scc-install-from-source/SKILL.md`](skills/scc-install-from-source/SKILL.md) | The 9-step install playbook (research → `newpkg` scaffold → prereqs → download → build → permissions → modulefile → test → promote). |
+| [`agents/scc-build.md`](agents/scc-build.md) | Sub-agent that runs the approved build inside the interactive job and reports back. |
+| [`references/`](references/) | Nine **general SCC facts** files — environment, Lmod, SGE, job failures, build failures, GPU/CUDA, MPI/OpenMP, containers, language ecosystems. Task-neutral; usable by any skill. |
+| [`skills/scc-install-from-source/references/`](skills/scc-install-from-source/references/) | Seven **install-process** files — `newpkg`, the templates, install styles, testing/promotion, finding prior installs, upstream recipes (Spack/conda-forge/bioconda), and RCS conventions. |
 | [`scripts/check-references.sh`](scripts/check-references.sh) | Proves the references are **accurate** — 152 read-only assertions (160 with `--net`). |
 | [`tests/`](tests/) | Proves the references are **sufficient** — runs the agent against a real install and scores where it had to go looking. See [`tests/README.md`](tests/README.md). |
 
@@ -70,49 +70,34 @@ they read and the tooling that keeps that material honest:
 
 ## Installing the skills
 
-A skill is available to Claude Code whenever its `SKILL.md` (and any companion
-agents) live under a `.claude/` directory that Claude can see — either the
-**project** you launch Claude in, or your **user-level** config. Pick one:
+This repo is a Claude Code **plugin** named `install-agent`: `.claude-plugin/plugin.json`
+at the root, with `skills/`, `agents/`, `references/` and `scripts/` beside it. The skill is
+invoked as `/install-agent:scc-install-from-source` (plugin skills are namespaced).
 
-### Option A — Use them in place (project scope)
-
-If you clone this repo and run `claude` **from inside it**, the skill and agent
-are picked up automatically from this repo's `.claude/` — no install step
-needed. This is the simplest path and what the
-[Sandbox (practice) mode](#sandbox-practice-mode--start-here) section below assumes.
+### Load it for one session (no install)
 
 ```bash
 git clone -b install_software_v2 https://github.com/bu-rcs/scc-agents.git install_agent
-cd install_agent
-claude        # /scc-install-from-source is already available
+claude --plugin-dir /path/to/install_agent     # from any directory
 ```
 
-### Option B — Install user-wide (available in every project)
+`--plugin-dir` uses the checkout in place, so edits take effect on the next session
+or `/reload-plugins`.
 
-Copy the skill and agent into your personal `~/.claude/` so they work no matter
-which directory you launch Claude from:
+### Install it permanently
 
-```bash
-# from a checkout of this repo
-mkdir -p ~/.claude/skills ~/.claude/agents ~/.claude/references
-cp -r .claude/skills/scc-install-from-source ~/.claude/skills/
-cp    .claude/agents/scc-build.md            ~/.claude/agents/
-cp    .claude/references/*.md                ~/.claude/references/   # general SCC facts
-```
-
-> **Copy `references/` too.** The general SCC references (environment, Lmod, SGE,
-> job/build failures, GPU, MPI, containers) live in `.claude/references/` rather than
-> inside the skill, so other skills can use them. The skill's own references —
-> `newpkg`, the templates, testing/promotion — travel with the skill directory.
-> Omitting the shared set leaves cross-file links broken.
+Add the repo as a plugin marketplace or install from a local path with `/plugin`
+(see `claude plugin --help`). A marketplace install copies the plugin into
+`~/.claude/plugins/cache/`, so the wiki clone path (`$WIKI_DIR`) and the token file
+stay where `scripts/wiki-sync.sh` documents them, not inside the plugin.
 
 ### Verify the install
 
-Inside Claude Code, type `/` and confirm `scc-install-from-source` appears in
+Inside Claude Code, type `/` and confirm `install-agent:scc-install-from-source` appears in
 the skill list, or just invoke it:
 
 ```
-/scc-install-from-source
+/install-agent:scc-install-from-source
 ```
 
 ---
@@ -156,7 +141,7 @@ claude
 In the Claude session:
 
 ```
-/scc-install-from-source
+/install-agent:scc-install-from-source
 
 Practice run, please. Install <package> <version> into a sandbox.
 ```
@@ -210,7 +195,7 @@ approval-gated symlink steps that expose the modulefile under
 `/share/module.8/test/...` and finally promote it to `/share/module.8/...`.
 
 See [`CLAUDE.md`](CLAUDE.md) for the full SCC environment facts and operating
-rules, and [`SKILL.md`](.claude/skills/scc-install-from-source/SKILL.md) for the
+rules, and [`SKILL.md`](skills/scc-install-from-source/SKILL.md) for the
 complete step-by-step playbook.
 
 ---

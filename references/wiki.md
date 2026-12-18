@@ -4,19 +4,22 @@ What this covers: how to read the `bu-rcs/software_installation` wiki and find t
 that answers a question. Where a topic is documented on the wiki, the references in this
 directory say so and send the reader here, so the wiki is the single copy.
 
+`<plugin-root>` below is the plugin directory (the one holding `scripts/` and `references/`; `SKILL.md`
+spells out its path for the session).
+
 ## Reading the wiki
 
 The wiki is a **private** repo. The agent reads a local clone, never the network:
 
 ```bash
-./scripts/wiki-sync.sh info      # local commit and date; no network, no token
-./scripts/wiki-sync.sh status    # exit 1 when the clone is behind the remote
+<plugin-root>/scripts/wiki-sync.sh info      # local commit and date; no network, no token
+<plugin-root>/scripts/wiki-sync.sh status    # exit 1 when the clone is behind the remote
 ```
 
 The clone is `$WIKI_DIR` (default `/projectnb/dvm-rcs/projects/git/software_installation.wiki`);
 each page is a Markdown file named after the page, for example
 `$WIKI_DIR/<Page-Name>.md`. A human refreshes the clone with
-`./scripts/wiki-sync.sh update --as-me` from an interactive terminal; the agent never does.
+`<plugin-root>/scripts/wiki-sync.sh update --as-me` from an interactive terminal; the agent never does.
 
 **If `info` reports no clone, stop and tell the user.** The references no longer carry the
 procedures the wiki documents, so work that depends on them cannot continue from memory.
@@ -26,13 +29,13 @@ Page file names can contain `:`, `(`, `)` or `"`, so quote them in a shell:
 
 ## Finding the right page
 
-`scripts/wiki-sync.sh index` writes `.claude/references/wiki-index.md` from the clone: every
+`<plugin-root>/scripts/wiki-sync.sh index` writes `<plugin-root>/references/wiki-index.md` from the clone: every
 page's title and every heading, each with its anchor. The file is generated, not tracked,
 and is rebuilt by `update`. Check it before relying on it:
 
 ```bash
-./scripts/wiki-sync.sh index --check     # exit 0 current, 1 stale or missing
-./scripts/wiki-sync.sh index             # rebuild it from the clone
+<plugin-root>/scripts/wiki-sync.sh index --check     # exit 0 current, 1 stale or missing
+<plugin-root>/scripts/wiki-sync.sh index             # rebuild it from the clone
 ```
 
 Read the index, pick the page and section whose headings match the question, then open
@@ -50,8 +53,8 @@ installs, and the scripted `newpkg` interface.
 
 | Question | Command |
 |---|---|
-| Is the clone present, how old, and is the index current? | `./scripts/wiki-sync.sh info` |
-| Is it behind the remote? | `./scripts/wiki-sync.sh status` (exit 1 = behind; needs the token file) |
+| Is the clone present, how old, and is the index current? | `<plugin-root>/scripts/wiki-sync.sh info` |
+| Is it behind the remote? | `<plugin-root>/scripts/wiki-sync.sh status` (exit 1 = behind; needs the token file) |
 | Which pages changed in the last update? | `git -C "$WIKI_DIR" log --stat -5` |
 | Where does a term appear? | `grep -il <term> "$WIKI_DIR"/*.md` |
 | Which pages have not been reviewed against the cluster? | Not recorded; treat a page you have not seen verified (for example Spack or the older testing page) as unverified. |

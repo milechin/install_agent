@@ -169,7 +169,7 @@ Notes for practice mode:
   sandbox `module.8` symlinks are the only "out-of-scope" writes and are safe to
   approve since they live in the sandbox.
 - A conda or venv environment built in the sandbox **cannot be promoted**: its
-  shebangs hardcode the sandbox path (`.claude/references/language-ecosystems.md`). A
+  shebangs hardcode the sandbox path (`${CLAUDE_PLUGIN_ROOT}/references/language-ecosystems.md`). A
   practice run of such an install validates the procedure, not the artifact.
 - Default is **production** (`/share/...`). Only use sandbox roots when the user
   asks for a practice/dry run.
@@ -194,19 +194,23 @@ record the source in your own `notes.txt`. Recipes:
 
 References live in two places, and the split matters:
 
-- **`.claude/references/`** — **general SCC facts**, true regardless of what you are
+- **`${CLAUDE_PLUGIN_ROOT}/references/`** — **general SCC facts**, true regardless of what you are
   doing. Each ends with a `## When installing software` section holding the
   install-specific implications, so the body stays task-neutral.
-- **`.claude/skills/scc-install-from-source/references/`** — the **install process
+- **`${CLAUDE_SKILL_DIR}/references/`** — the **install process
   itself**: the tooling, the artifacts it produces, and RCS practice.
 
 Every file closes with the commands that re-verify its claims. `rcs-conventions.md`
 holds staff practice, labeled as such.
 
 **Path convention below:** a bare `references/X.md` means this skill's own
-directory; `.claude/references/X.md` means the shared general set.
+directory; `${CLAUDE_PLUGIN_ROOT}/references/X.md` means the shared general set.
 
-**General SCC facts** — `.claude/references/`
+**Resolved locations for this session:** plugin root `${CLAUDE_PLUGIN_ROOT}`; this skill's
+directory `${CLAUDE_SKILL_DIR}`. The reference files cannot expand those variables, so where
+they write `<plugin-root>` or `<skill-dir>` they mean these two paths.
+
+**General SCC facts** — `${CLAUDE_PLUGIN_ROOT}/references/`
 
 | File | Read it when |
 |------|--------------|
@@ -221,7 +225,7 @@ directory; `.claude/references/X.md` means the shared general set.
 | `containers-singularity.md` | Containers — what `scc-singularity` does, the image cache, the sandbox workflow. The install procedure is on the wiki. |
 | `language-ecosystems.md` | Python — pip prefixes, venv/conda traps. R, Perl, MATLAB and wrapper scripts are on the wiki. |
 
-**The install process** — `.claude/skills/scc-install-from-source/references/`
+**The install process** — `${CLAUDE_SKILL_DIR}/references/`
 
 | File | Read it when |
 |------|--------------|
@@ -238,18 +242,18 @@ The operating rules above always win over anything in `references/`.
 
 RCS's own installation wiki (`bu-rcs/software_installation`) is the authority for the
 procedures, and several references now point to it instead of repeating it. It is a
-**private** repo, read from a local clone (`.claude/references/wiki.md`).
+**private** repo, read from a local clone (`${CLAUDE_PLUGIN_ROOT}/references/wiki.md`).
 
 ## Hard preconditions (check before proposing step 1)
 
 0. **The wiki clone must exist, and its index must be current.** Run
-   `./scripts/wiki-sync.sh info`. If it reports no clone, **stop** and tell the user: the
+   `${CLAUDE_PLUGIN_ROOT}/scripts/wiki-sync.sh info`. If it reports no clone, **stop** and tell the user: the
    references send you to the wiki for procedures they no longer carry. If the clone is
    old, say how old and let the user decide whether to refresh it
-   (`./scripts/wiki-sync.sh update --as-me`, run by them). If
-   `./scripts/wiki-sync.sh index --check` exits 1, run `./scripts/wiki-sync.sh index`
+   (`${CLAUDE_PLUGIN_ROOT}/scripts/wiki-sync.sh update --as-me`, run by them). If
+   `${CLAUDE_PLUGIN_ROOT}/scripts/wiki-sync.sh index --check` exits 1, run `${CLAUDE_PLUGIN_ROOT}/scripts/wiki-sync.sh index`
    (it only reads the clone). Then read
-   `.claude/references/wiki-index.md` and open the wiki pages that match the install.
+   `${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md` and open the wiki pages that match the install.
 1. **Must be on a compute node, not a login node.** Builds never run on login
    nodes. Verify the interactive job:
    ```bash
@@ -259,13 +263,13 @@ procedures, and several references now point to it instead of repeating it. It i
    `scc-ondemand*`, `geo`, etc.), **stop** and tell the user to start an
    interactive job (`qrsh`) and launch Claude inside it. The user sets this up.
    Why `NSLOTS` is the test, and the rest of the job environment:
-   `.claude/references/sge-job-settings.md`.
+   `${CLAUDE_PLUGIN_ROOT}/references/sge-job-settings.md`.
 2. `NSLOTS` is the core count for every parallel build — use `make -j$NSLOTS`,
    `%make_options -j $NSLOTS`, etc. Never hardcode a job count. This is
    **enforced**: a compute-node reaper terminates jobs that use more processors
    than they were allocated, so overshooting loses the build. Login nodes kill
    any process past 15 minutes of CPU time. Exact thresholds:
-   `.claude/references/job-failures.md`.
+   `${CLAUDE_PLUGIN_ROOT}/references/job-failures.md`.
 3. **Check the wall clock before a long build.** The `qrsh`/`qsub` default is
    **12 hours** (`-l h_rt=hh:mm:ss` to override) and builds in the corpus run
    for hours. If the job may not have enough time left, say so and let the user
@@ -278,10 +282,10 @@ procedures, and several references now point to it instead of repeating it. It i
    |---|---|
    | Compiled from source | `references/install-styles.md` |
    | Prebuilt binary tarball | `references/install-styles.md` |
-   | Container (`.sif`) | `.claude/references/containers-singularity.md` |
-   | Python / R / Perl / MATLAB | `.claude/references/language-ecosystems.md` |
-   | Uses MPI or OpenMP | `.claude/references/mpi-and-openmp.md` |
-   | Uses a GPU | `.claude/references/gpu-and-cuda.md` |
+   | Container (`.sif`) | `${CLAUDE_PLUGIN_ROOT}/references/containers-singularity.md` |
+   | Python / R / Perl / MATLAB | `${CLAUDE_PLUGIN_ROOT}/references/language-ecosystems.md` |
+   | Uses MPI or OpenMP | `${CLAUDE_PLUGIN_ROOT}/references/mpi-and-openmp.md` |
+   | Uses a GPU | `${CLAUDE_PLUGIN_ROOT}/references/gpu-and-cuda.md` |
 
    Shapes combine — a conda package inside a container is both. Prior art often
    settles this: if the previous version's `notes.txt` runs `conda create`, the
@@ -373,7 +377,7 @@ delete rule and the `scc-build` hand-off all still apply, and the yaml's values 
 The resulting `/share/pkg.8/<pkg>/<version>/` — `DIST/` `src/` `build/`
 `install/` `test/` plus `notes.txt` and `modulefile.lua` — is **your writable
 scope**. What each directory is for: `references/newpkg.md` and the wiki's basic install page
-(`.claude/references/wiki-index.md`).
+(`${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md`).
 
 Create `install/scripts/` (inside the package dir) if the package ships a
 user-side setup script.
@@ -381,7 +385,7 @@ user-side setup script.
 ## Step 3 — Resolve prerequisites
 
 > Toolchain inventory, compiler-suffixed MPI naming, and the load-order gotcha
-> (some modules set `CC`/`CXX`): `.claude/references/lmod.md`.
+> (some modules set `CC`/`CXX`): `${CLAUDE_PLUGIN_ROOT}/references/lmod.md`.
 
 `module load` the dependency modules the build needs (compiler, MPI, math/IO
 libs) and record the exact `module load` lines in the `Prerequisites` section of
@@ -449,10 +453,10 @@ go away — one that "works" may be a `pkg.7` CentOS 7 build, and swapping to it
 a visible hang for an invisible cross-OS dependency. Check with
 `readlink -f /share/module.8/*/<dep>/<ver>.lua` before believing a version swap fixed
 anything. Mechanism, reproduction and the worked comparison:
-`.claude/references/build-failures.md`.
+`${CLAUDE_PLUGIN_ROOT}/references/build-failures.md`.
 
 **Read the wiki's page on the module tree for this step** (find it through
-`.claude/references/wiki-index.md`) — which tree a module comes from and why an install
+`${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md`) — which tree a module comes from and why an install
 directory is not evidence that a module is published. The page states no counts, so
 there is nothing here to drift.
 
@@ -460,7 +464,7 @@ there is nothing here to drift.
 
 > Which shape applies — unpack to `src/`, unpack straight into `install/`, a
 > prebuilt tarball, a container pull, or a language-runtime install:
-> `references/install-styles.md` and `.claude/references/language-ecosystems.md`.
+> `references/install-styles.md` and `${CLAUDE_PLUGIN_ROOT}/references/language-ecosystems.md`.
 > Unpacking into `install/` is the single most common shape in the corpus, so do
 > not assume `src/`.
 
@@ -496,7 +500,7 @@ tar -xf $ROOT/DIST/<file> -C $ROOT/src --strip-components=1
 Keep `DIST/` pristine — it is the evidence of what was actually installed, which is
 why operating rule 4 forbids deleting it.
 
-## Step 5 — Build  →  delegate to the `scc-build` sub-agent
+## Step 5 — Build  →  delegate to the `scc-build` sub-agent (`install-agent:scc-build`)
 
 > **Container builds have a hard host precondition.** If the package is built from
 > a Singularity `.def` file (`singularity build --fakeroot`), that only works on
@@ -505,15 +509,15 @@ why operating rule 4 forbids deleting it.
 > nodes and say they need to start a session on one. Do **not** `ssh` there
 > yourself (operating rule 5). A container that is *pulled* rather than built
 > (`singularity pull docker://…`) has no such restriction and runs anywhere.
-> Details: `.claude/references/containers-singularity.md`.
+> Details: `${CLAUDE_PLUGIN_ROOT}/references/containers-singularity.md`.
 
 > **Step 5 is often not a compile.** Pick the reference that matches the package:
 > `references/install-styles.md` (compiled builds, measured shares),
-> `.claude/references/language-ecosystems.md` (Python/R/Perl/MATLAB),
-> `.claude/references/mpi-and-openmp.md`, `.claude/references/gpu-and-cuda.md`,
-> `.claude/references/containers-singularity.md`. Arch-flag practice:
+> `${CLAUDE_PLUGIN_ROOT}/references/language-ecosystems.md` (Python/R/Perl/MATLAB),
+> `${CLAUDE_PLUGIN_ROOT}/references/mpi-and-openmp.md`, `${CLAUDE_PLUGIN_ROOT}/references/gpu-and-cuda.md`,
+> `${CLAUDE_PLUGIN_ROOT}/references/containers-singularity.md`. Arch-flag practice:
 > `references/rcs-conventions.md`. If the build dies unexpectedly:
-> `.claude/references/job-failures.md`.
+> `${CLAUDE_PLUGIN_ROOT}/references/job-failures.md`.
 
 **Build out-of-tree in `build/`; `install/` receives only the finished
 application.** The directories are a contract — `DIST/` the pristine archive,
@@ -564,7 +568,7 @@ Retry <n> of <component> — first error: <the verbatim first error line>
   feature, or an extra flag is a *new* proposal under operating rules 1 and 6, not part
   of the retry — including in an unattended run.
 - If the failure is a version floor or ceiling, `lib`/`lib64`, or a link error, read
-  `.claude/references/build-failures.md` before proposing the next attempt. Diagnosing
+  `${CLAUDE_PLUGIN_ROOT}/references/build-failures.md` before proposing the next attempt. Diagnosing
   before changing is what keeps attempt 2 from being attempt 1 with noise.
 
 ## Step 6 — Permissions (inside the package dir)
@@ -588,7 +592,7 @@ cd $ROOT/install && ln -s share/man man
 ## Step 7 — Modulefile
 
 > the wiki's module-tree page (variable naming, the `SCC_<PKG>_*` set) and the modulefile
-> step of its basic install page, plus `.claude/references/lmod.md` (site functions)
+> step of its basic install page, plus `${CLAUDE_PLUGIN_ROOT}/references/lmod.md` (site functions)
 > and `references/notes-and-modulefile-template.md` (every template field and
 > what fills it). Note `<PKG>` is uppercased with hyphens → underscores:
 > `aocl-blas` → `SCC_AOCL_BLAS_*`.
@@ -612,7 +616,7 @@ the `help`/`whatis` blocks, the prereq guard (from your `newpkg` prereqs), and
 
 ## Step 8 — Test
 
-> The wiki's test-writing guide is the procedure (`.claude/references/wiki-index.md`) —
+> The wiki's test-writing guide is the procedure (`${CLAUDE_PLUGIN_ROOT}/references/wiki-index.md`) —
 > `test.qsub` must print the literal word `Passed` **and nothing else**; PkgAutoTest
 > fails a test that emits any other line. `references/testing-and-promotion.md` holds
 > the harness internals.

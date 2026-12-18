@@ -2,7 +2,7 @@
 
 What this covers: when the user supplies a filled-in `module_input.yaml`, which field
 feeds which step of the skill, so the agent can propose each step from the yaml instead
-of re-asking. Template: `tools/module_input.yaml`. Driver: `tools/run_newpkg.sh`.
+of re-asking. Template: `<skill-dir>/tools/module_input.yaml`. Driver: `<skill-dir>/tools/run_newpkg.sh`.
 
 **This is a field mapping, not a second procedure.** The skill's nine steps and the
 operating rules still govern every install started from a yaml: each step is proposed
@@ -39,7 +39,7 @@ Paths below use `<PKG_ROOT>` for `/share/pkg.8` (production) or `$SANDBOX/pkg.8`
 | `module8_category` | `/share/module.8/<category>/` directory for the publish symlink. Differs from `category` for `rcstools` / `test` |
 
 `<UPPER_NAME>` is `module_name` upper-cased with hyphens turned to underscores
-(`aocl-blas` → `AOCL_BLAS`); the wiki's page on the module tree has the naming convention (`.claude/references/wiki.md`).
+(`aocl-blas` → `AOCL_BLAS`); the wiki's page on the module tree has the naming convention (`<plugin-root>/references/wiki.md`).
 
 ---
 
@@ -112,7 +112,7 @@ actually run and approved, in order, from `cd <PKG_ROOT>/<name>/<version>/DIST` 
 |---|---|
 | newpkg prompts, categories, keyword rewriting, scripted feed | `references/newpkg.md` |
 | notes.txt / modulefile.lua template fields and placeholders | `references/notes-and-modulefile-template.md` |
-| Lmod variable naming, `SCC_<PKG>_*`, prereq guard | the wiki's module-tree page (via `.claude/references/wiki.md`) |
+| Lmod variable naming, `SCC_<PKG>_*`, prereq guard | the wiki's module-tree page (via `<plugin-root>/references/wiki.md`) |
 | test.qsub rules, helpers, promotion | the wiki's test-writing guide and basic install steps; harness internals in `references/testing-and-promotion.md` |
-| Install shapes (cmake, autotools, prebuilt, container, language runtime) | `references/install-styles.md`, `.claude/references/language-ecosystems.md` |
+| Install shapes (cmake, autotools, prebuilt, container, language runtime) | `references/install-styles.md`, `<plugin-root>/references/language-ecosystems.md` |
 | `test/` cleanup and investigating automated test failures (removals are deletes: own approved step) | `references/rcs-conventions.md` |

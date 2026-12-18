@@ -105,8 +105,8 @@ check "network reachable"                ok    "$(g dns)"
 #
 # Found by the agent itself mid-run, which is how it should be found -- but reporting it
 # up front means a later "how did it know that?" has an answer on the record.
-LEAKS=$(grep -rn -- "$PKG/$VER" "$REPO/.claude/references" \
-        "$REPO/.claude/skills/scc-install-from-source/references" 2>/dev/null \
+LEAKS=$(grep -rn -- "$PKG/$VER" "$REPO/references" \
+        "$REPO/skills/scc-install-from-source/references" 2>/dev/null \
         | sed "s#$REPO/##")
 if [ -n "$LEAKS" ]; then
   echo

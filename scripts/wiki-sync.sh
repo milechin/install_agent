@@ -29,7 +29,7 @@ WIKI_DIR="${WIKI_DIR:-/projectnb/dvm-rcs/projects/git/software_installation.wiki
 WIKI_TOKEN_FILE="${WIKI_TOKEN_FILE:-$HOME/.config/install_agent/wiki-token}"
 STALE_DAYS="${STALE_DAYS:-30}"
 REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-INDEX_FILE="${INDEX_FILE:-$REPO_DIR/.claude/references/wiki-index.md}"
+INDEX_FILE="${INDEX_FILE:-$REPO_DIR/references/wiki-index.md}"
 
 die() { echo "wiki-sync: $*" >&2; exit 3; }
 

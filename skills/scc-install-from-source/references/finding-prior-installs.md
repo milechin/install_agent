@@ -250,7 +250,7 @@ time grep -lIi 'cmake' /share/pkg.8/*/*/notes.txt | wc -l   # ~1s, 109
 
 **The install wiki (`bu-rcs/software_installation`)** is read from a local clone, not over
 the network. [wiki.md](../../../references/wiki.md) explains how to check the clone and find the right
-page; `scripts/wiki-sync.sh` keeps it current.
+page; `<plugin-root>/scripts/wiki-sync.sh` keeps it current.
 
 **The other RCS repos are private too**, and anonymous fetches return 404. They are
 readable with the `gh` module and BU credentials:
